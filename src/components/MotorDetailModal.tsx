@@ -13,6 +13,7 @@ import {
   CreditCard
 } from 'lucide-react';
 import { Motorcycle } from '@/data/motorcycles';
+import { useShowroom } from '@/context/ShowroomContext';
 
 interface MotorDetailModalProps {
   motor: Motorcycle | null;
@@ -27,6 +28,7 @@ export default function MotorDetailModal({
   onSelectCredit,
   onSelectTestDrive
 }: MotorDetailModalProps) {
+  const { salesInfo, promo, buildSalesWhatsAppUrl } = useShowroom();
   const [selectedColorIdx, setSelectedColorIdx] = useState(0);
 
   // Lock body scroll when modal is active
@@ -46,16 +48,17 @@ export default function MotorDetailModal({
 
   if (!motor) return null;
 
-  const selectedColor = motor.spec.colors[selectedColorIdx] || motor.spec.colors[0];
+  const colors = motor.spec.colors ?? [];
+  const selectedColor = colors[selectedColorIdx] || colors[0];
 
-  const whatsAppText = encodeURIComponent(
-    `Halo Mas Dimas (Honda Blitar), saya ingin tanya ketersediaan unit dan diskon untuk:\n` +
+  const whatsAppUrl = buildSalesWhatsAppUrl(
+    `Halo ${salesInfo.salesShortName}, saya ingin tanya ketersediaan unit dan ${promo.title} untuk:\n` +
     `Model: ${motor.name}\n` +
-    `Warna Pilihan: ${selectedColor.name}\n` +
+    (selectedColor ? `Warna Pilihan: ${selectedColor.name}\n` : '') +
     `Harga OTR: ${motor.priceFormatted}\n` +
-    `Mohon info simulasi kredit & promo terbarunya ya.`
+    `DP Bayar: ${motor.dpFormatted} | Angsuran 36x: ${motor.installmentFormatted}\n` +
+    `Mohon infonya ya.`
   );
-  const whatsAppUrl = `https://wa.me/6281234567890?text=${whatsAppText}`;
 
   const handleCloseAndCredit = () => {
     document.body.style.overflow = '';
@@ -129,42 +132,50 @@ export default function MotorDetailModal({
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-transparent to-transparent pointer-events-none" />
                 <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs pointer-events-none">
-                  <span className="font-medium text-neutral-300 bg-neutral-900/90 px-3 py-1 rounded-lg border border-neutral-700">
-                    Warna: {selectedColor.name}
-                  </span>
+                  {selectedColor ? (
+                    <span className="font-medium text-neutral-300 bg-neutral-900/90 px-3 py-1 rounded-lg border border-neutral-700">
+                      Warna: {selectedColor.name}
+                    </span>
+                  ) : (
+                    <span className="font-medium text-neutral-300 bg-neutral-900/90 px-3 py-1 rounded-lg border border-neutral-700">
+                      Varian: {motor.variant}
+                    </span>
+                  )}
                   <span className="text-amber-400 font-semibold flex items-center gap-1 bg-neutral-900/90 px-2 py-1 rounded-lg">
                     <ShieldCheck className="w-4 h-4" /> Garansi Resmi
                   </span>
                 </div>
               </div>
 
-              {/* Color Options Swatches */}
-              <div className="mt-3">
-                <span className="text-xs font-semibold text-neutral-400 flex items-center gap-1.5 mb-2">
-                  <Palette className="w-3.5 h-3.5 text-red-500" />
-                  Pilihan Warna Resmi:
-                </span>
-                <div className="flex flex-wrap gap-2">
-                  {motor.spec.colors.map((color, idx) => (
-                    <button
-                      key={color.name}
-                      type="button"
-                      onClick={() => setSelectedColorIdx(idx)}
-                      className={`min-h-[38px] flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border active:scale-95 transition-all ${
-                        selectedColorIdx === idx 
-                          ? 'border-red-500 bg-neutral-800 text-white shadow-md' 
-                          : 'border-neutral-800 bg-neutral-950 text-neutral-400 hover:text-white'
-                      }`}
-                    >
-                      <span 
-                        className="w-3.5 h-3.5 rounded-full border border-neutral-600 flex-shrink-0" 
-                        style={{ backgroundColor: color.hex }}
-                      />
-                      <span>{color.name}</span>
-                    </button>
-                  ))}
+              {/* Color Options Swatches (opsional jika tersedia) */}
+              {colors.length > 0 && (
+                <div className="mt-3">
+                  <span className="text-xs font-semibold text-neutral-400 flex items-center gap-1.5 mb-2">
+                    <Palette className="w-3.5 h-3.5 text-red-500" />
+                    Pilihan Warna Resmi:
+                  </span>
+                  <div className="flex flex-wrap gap-2">
+                    {colors.map((color, idx) => (
+                      <button
+                        key={color.name}
+                        type="button"
+                        onClick={() => setSelectedColorIdx(idx)}
+                        className={`min-h-[38px] flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold border active:scale-95 transition-all ${
+                          selectedColorIdx === idx 
+                            ? 'border-red-500 bg-neutral-800 text-white shadow-md' 
+                            : 'border-neutral-800 bg-neutral-950 text-neutral-400 hover:text-white'
+                        }`}
+                      >
+                        <span 
+                          className="w-3.5 h-3.5 rounded-full border border-neutral-600 flex-shrink-0" 
+                          style={{ backgroundColor: color.hex }}
+                        />
+                        <span>{color.name}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Pricing & Estimation Card */}
@@ -180,11 +191,11 @@ export default function MotorDetailModal({
 
               <div className="grid grid-cols-2 gap-2 pt-1 border-t border-neutral-800">
                 <div className="p-2.5 rounded-xl bg-neutral-900 border border-neutral-800">
-                  <span className="text-[10px] text-neutral-400 block font-medium">DP Mulai</span>
+                  <span className="text-[10px] text-neutral-400 block font-medium">DP Bayar</span>
                   <span className="text-xs sm:text-sm font-bold text-amber-400">{motor.dpFormatted}</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-neutral-900 border border-neutral-800">
-                  <span className="text-[10px] text-neutral-400 block font-medium">Cicilan Mulai</span>
+                  <span className="text-[10px] text-neutral-400 block font-medium">Angsuran 36x</span>
                   <span className="text-xs sm:text-sm font-bold text-red-400">{motor.installmentFormatted}</span>
                 </div>
               </div>
@@ -202,7 +213,7 @@ export default function MotorDetailModal({
                   className="min-h-[46px] w-full flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-green-500 active:scale-95 text-white font-bold py-3 px-4 rounded-xl text-xs sm:text-sm shadow-md transition-all"
                 >
                   <MessageCircle className="w-4 h-4 fill-white" />
-                  <span>Tanya Sales via WhatsApp</span>
+                  <span>Tanya {salesInfo.salesShortName} via WhatsApp</span>
                 </a>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -281,7 +292,7 @@ export default function MotorDetailModal({
 
         {/* Footer Modal */}
         <div className="p-3.5 bg-neutral-950 border-t border-neutral-800 flex items-center justify-between text-xs text-neutral-400 flex-shrink-0">
-          <span>Showroom Bintang Motor Blitar</span>
+          <span>{salesInfo.dealerName}</span>
           <button
             type="button"
             onClick={onClose}

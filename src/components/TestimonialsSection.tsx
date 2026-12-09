@@ -3,8 +3,10 @@
 import React from 'react';
 import { Star, Quote, CheckCircle, HeartHandshake } from 'lucide-react';
 import { TESTIMONIALS } from '@/data/promotions';
+import { useShowroom } from '@/context/ShowroomContext';
 
 export default function TestimonialsSection() {
+  const { salesInfo } = useShowroom();
   return (
     <section className="py-14 sm:py-20 bg-slate-100 dark:bg-neutral-950 text-slate-900 dark:text-white relative overflow-hidden transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -16,7 +18,7 @@ export default function TestimonialsSection() {
             <span>Kepuasan Pelanggan Adalah Prioritas Kami</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900 dark:text-white">
-            Pengalaman Pelanggan Bintang Motor Blitar
+            Pengalaman Pelanggan {salesInfo.dealerName}
           </h2>
           <p className="text-slate-600 dark:text-neutral-400 text-xs sm:text-base mt-2">
             Ratusan unit motor Honda telah kami serahkan ke tangan konsumen dengan proses cepat, transparan, dan tanpa ribet.

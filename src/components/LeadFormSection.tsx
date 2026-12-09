@@ -11,9 +11,11 @@ import {
   Sparkles, 
   FileCheck, 
   Zap, 
-  FileText 
+  FileText,
+  Loader2
 } from 'lucide-react';
-import { MOTORCYCLES, SHOWROOM_INFO } from '@/data/motorcycles';
+import { MOTORCYCLES } from '@/data/motorcycles';
+import { useShowroom } from '@/context/ShowroomContext';
 
 interface LeadFormSectionProps {
   selectedMotor?: string;
@@ -28,17 +30,21 @@ export default function LeadFormSection({
   message: controlledMessage,
   onMessageChange
 }: LeadFormSectionProps) {
+  const { activeMotorcycles, promo, salesInfo, buildSalesWhatsAppUrl, addLead } = useShowroom();
+  const unitList = activeMotorcycles.length > 0 ? activeMotorcycles : MOTORCYCLES;
+
   const [formMode, setFormMode] = useState<'quick-wa' | 'form-full'>('quick-wa');
 
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [internalMotor, setInternalMotor] = useState(MOTORCYCLES[0].name);
+  const [internalMotor, setInternalMotor] = useState(unitList[0].name);
   const [paymentType, setPaymentType] = useState<'Kredit' | 'Cash'>('Kredit');
   const [domicile, setDomicile] = useState('Kota Blitar');
   const [internalMessage, setInternalMessage] = useState('');
   const [formError, setFormError] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isQuickSending, setIsQuickSending] = useState(false);
 
   const selectedMotor = controlledMotor || internalMotor;
   const setSelectedMotor = (val: string) => {
@@ -54,20 +60,40 @@ export default function LeadFormSection({
 
   const instantWhatsAppUrl = useMemo(() => {
     const greetingName = fullName.trim() ? `Nama saya *${fullName.trim()}*` : `Saya calon pembeli dari *${domicile}*`;
-    const text = encodeURIComponent(
-      `*ORDER PEMESANAN MOTOR HONDA (INSTAN)*\n\n` +
-      `Halo Mas Dimas Pratama (Sales Honda Blitar),\n` +
+    return buildSalesWhatsAppUrl(
+      `*ORDER PEMESANAN MOTOR HONDA*\n\n` +
+      `Halo ${salesInfo.salesShortName} (${salesInfo.salesName} - ${salesInfo.dealerName}),\n` +
       `${greetingName}, berminat memesan sepeda motor:\n\n` +
       `🏍️ *Model:* ${selectedMotor}\n` +
-      `💳 *Metode Pembelian:* ${paymentType} (DP Ringan / Cash)\n` +
+      `💳 *Metode Pembelian:* ${paymentType}\n` +
       `📍 *Wilayah Domisili:* ${domicile}\n` +
+      (phoneNumber.trim() ? `📱 *No. HP:* ${phoneNumber.trim()}\n` : '') +
       (message.trim() ? `📝 *Catatan:* ${message.trim()}\n\n` : `\n`) +
-      `Mohon dibantu info promo diskon terbesarnya & ketersediaan warna unit ya Mas Dimas. Terima kasih!`
+      `Mohon dibantu info ${promo.title} & ketersediaan unitnya ya ${salesInfo.salesShortName}. Terima kasih!`
     );
-    return `https://wa.me/6281234567890?text=${text}`;
-  }, [fullName, domicile, selectedMotor, paymentType, message]);
+  }, [buildSalesWhatsAppUrl, salesInfo.salesShortName, salesInfo.salesName, salesInfo.dealerName, promo.title, fullName, phoneNumber, domicile, selectedMotor, paymentType, message]);
 
-  const handleSubmitFull = (e: React.FormEvent) => {
+  const handleQuickWhatsApp = async () => {
+    setFormError('');
+    setIsQuickSending(true);
+    try {
+      await addLead({
+        customerName: fullName.trim() || 'Pengunjung Website (Quick WA)',
+        phone: phoneNumber.trim() || '-',
+        motorName: selectedMotor,
+        paymentType,
+        domicile,
+        notes: message.trim() || 'Order instan via tombol 1-Klik WhatsApp.',
+      });
+    } catch {
+      // Tetap buka tautan WhatsApp agar calon pembeli tidak terhambat bila jaringan lambat
+    } finally {
+      setIsQuickSending(false);
+      window.open(instantWhatsAppUrl, '_blank', 'noopener,noreferrer');
+    }
+  };
+
+  const handleSubmitFull = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!fullName.trim() || !phoneNumber.trim()) {
       setFormError('Mohon isi Nama Lengkap dan Nomor WhatsApp Anda terlebih dahulu.');
@@ -76,10 +102,26 @@ export default function LeadFormSection({
 
     setFormError('');
     setIsSubmitting(true);
-    setTimeout(() => {
-      setIsSubmitting(false);
+    try {
+      await addLead({
+        customerName: fullName,
+        phone: phoneNumber,
+        motorName: selectedMotor,
+        paymentType,
+        domicile,
+        notes: message,
+      });
       setIsSubmitted(true);
-    }, 600);
+      window.open(instantWhatsAppUrl, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      setFormError(
+        err instanceof Error
+          ? `Gagal menyimpan data: ${err.message}. Silakan coba lagi.`
+          : 'Gagal menyimpan data pemesanan. Silakan coba lagi.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const handleReset = () => {
@@ -160,7 +202,7 @@ export default function LeadFormSection({
                     onChange={(e) => setSelectedMotor(e.target.value)}
                     className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-300 dark:border-neutral-700 focus:border-emerald-500 rounded-xl px-4 py-3.5 text-sm sm:text-base text-slate-900 dark:text-white font-semibold outline-none transition-colors"
                   >
-                    {MOTORCYCLES.map((m) => (
+                    {unitList.map((m) => (
                       <option key={m.id} value={m.name}>
                         {m.name} ({m.priceFormatted})
                       </option>
@@ -232,19 +274,28 @@ export default function LeadFormSection({
                   </div>
                 </div>
 
-                {/* Big Instant WhatsApp Link Button */}
+                {/* Big Instant WhatsApp Button (Simpan Lead ke Supabase -> Buka WA) */}
                 <div className="pt-2">
-                  <a
-                    href={instantWhatsAppUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-h-[52px] w-full flex items-center justify-center gap-2.5 bg-gradient-to-r from-emerald-600 via-emerald-500 to-green-500 hover:from-emerald-500 hover:to-green-400 active:scale-[0.98] text-white font-black py-4 px-6 rounded-2xl text-sm sm:text-base shadow-xl shadow-emerald-950/20 transition-transform"
+                  <button
+                    type="button"
+                    disabled={isQuickSending}
+                    onClick={handleQuickWhatsApp}
+                    className="min-h-[52px] w-full flex items-center justify-center gap-2.5 bg-gradient-to-r from-emerald-600 via-emerald-500 to-green-500 hover:from-emerald-500 hover:to-green-400 active:scale-[0.98] text-white font-black py-4 px-6 rounded-2xl text-sm sm:text-base shadow-xl shadow-emerald-950/20 transition-transform disabled:opacity-60"
                   >
-                    <MessageCircle className="w-5 h-5 fill-white" />
-                    <span>Kirim Pesanan via WhatsApp Sekarang</span>
-                  </a>
+                    {isQuickSending ? (
+                      <>
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                        <span>Menyimpan &amp; Membuka WhatsApp...</span>
+                      </>
+                    ) : (
+                      <>
+                        <MessageCircle className="w-5 h-5 fill-white" />
+                        <span>Kirim Pesanan via WhatsApp Sekarang</span>
+                      </>
+                    )}
+                  </button>
                   <p className="text-[11px] text-slate-500 dark:text-neutral-400 text-center mt-2.5">
-                    Langsung terhubung dengan Mas Dimas Pratama (Sales Counter Resmi Honda Blitar).
+                    Langsung terhubung dengan {salesInfo.salesName} ({salesInfo.salesRole} {salesInfo.dealerName}).
                   </p>
                 </div>
               </div>
@@ -262,7 +313,7 @@ export default function LeadFormSection({
                       Permintaan Berhasil Terkirim!
                     </h3>
                     <p className="text-xs sm:text-sm text-slate-600 dark:text-neutral-300 max-w-md mx-auto">
-                      Terima kasih <strong className="text-slate-900 dark:text-white">{fullName}</strong>. Senior Sales kami, <strong className="text-red-500">Mas Dimas Pratama</strong>, akan segera menghubungi Anda di nomor <strong className="text-emerald-600 dark:text-emerald-400">{phoneNumber}</strong>.
+                      Terima kasih <strong className="text-slate-900 dark:text-white">{fullName}</strong>. {salesInfo.salesRole} kami, <strong className="text-red-500">{salesInfo.salesName}</strong>, akan segera menghubungi Anda di nomor <strong className="text-emerald-600 dark:text-emerald-400">{phoneNumber}</strong>.
                     </p>
 
                     <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
@@ -314,7 +365,7 @@ export default function LeadFormSection({
                         <input
                           type="tel"
                           required
-                          placeholder="08123456789"
+                          placeholder="0822xxxxxxxx"
                           value={phoneNumber}
                           onChange={(e) => setPhoneNumber(e.target.value)}
                           className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-300 dark:border-neutral-700 focus:border-red-500 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-neutral-500 outline-none transition-colors"
@@ -332,7 +383,7 @@ export default function LeadFormSection({
                           onChange={(e) => setSelectedMotor(e.target.value)}
                           className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-300 dark:border-neutral-700 focus:border-red-500 rounded-xl px-3 py-3 text-sm text-slate-900 dark:text-white outline-none transition-colors"
                         >
-                          {MOTORCYCLES.map((m) => (
+                          {unitList.map((m) => (
                             <option key={m.id} value={m.name}>
                               {m.name}
                             </option>
@@ -353,6 +404,23 @@ export default function LeadFormSection({
                           <option value="Cash">Cash (Tunai)</option>
                         </select>
                       </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-neutral-300 mb-1">
+                        Wilayah Domisili
+                      </label>
+                      <select
+                        value={domicile}
+                        onChange={(e) => setDomicile(e.target.value)}
+                        className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-300 dark:border-neutral-700 focus:border-red-500 rounded-xl px-3 py-3 text-sm text-slate-900 dark:text-white outline-none transition-colors"
+                      >
+                        <option value="Kota Blitar">Kota Blitar</option>
+                        <option value="Kabupaten Blitar">Kabupaten Blitar</option>
+                        <option value="Kabupaten Kediri">Kediri</option>
+                        <option value="Kabupaten Tulungagung">Tulungagung</option>
+                        <option value="Malang / Sekitarnya">Malang / Sekitarnya</option>
+                      </select>
                     </div>
 
                     <div>
@@ -395,16 +463,24 @@ export default function LeadFormSection({
             {/* Sales Counter Card */}
             <div className="bg-white dark:bg-gradient-to-br dark:from-neutral-950 dark:via-neutral-950 dark:to-neutral-900 border border-slate-200 dark:border-neutral-800 rounded-3xl p-5 sm:p-7 shadow-sm dark:shadow-xl">
               <div className="flex items-center gap-3.5 pb-4 border-b border-slate-200 dark:border-neutral-800">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-red-600 to-red-500 flex items-center justify-center text-white text-xl font-black shadow-lg flex-shrink-0">
-                  DP
-                </div>
+                {salesInfo.avatarUrl ? (
+                  <img
+                    src={salesInfo.avatarUrl}
+                    alt={salesInfo.salesName}
+                    className="w-14 h-14 rounded-2xl object-cover shadow-lg flex-shrink-0 border border-red-500/30"
+                  />
+                ) : (
+                  <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-red-600 to-red-500 flex items-center justify-center text-white text-xl font-black shadow-lg flex-shrink-0">
+                    {salesInfo.initials}
+                  </div>
+                )}
                 <div>
                   <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 border border-emerald-300 dark:border-emerald-800 text-[10px] font-bold mb-1">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                    Sales Counter Online
+                    {salesInfo.salesRole} Online
                   </div>
                   <h4 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-                    {SHOWROOM_INFO.salesName}
+                    {salesInfo.salesName}
                   </h4>
                   <p className="text-[11px] sm:text-xs text-slate-500 dark:text-neutral-400">
                     Spesialis Penjualan Honda Blitar Raya
@@ -415,28 +491,28 @@ export default function LeadFormSection({
               <div className="py-4 space-y-2.5 text-xs text-slate-600 dark:text-neutral-300">
                 <div className="flex items-start gap-3">
                   <MapPin className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
-                  <span>{SHOWROOM_INFO.address}</span>
+                  <span>{salesInfo.address}</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <Clock className="w-4 h-4 text-red-500 flex-shrink-0" />
-                  <span>{SHOWROOM_INFO.operationalHours}</span>
+                  <span>{salesInfo.operationalHours}</span>
                 </div>
                 <div className="flex items-center gap-3">
                   <Phone className="w-4 h-4 text-red-500 flex-shrink-0" />
-                  <span>{SHOWROOM_INFO.phone}</span>
+                  <span>{salesInfo.phoneDisplay}</span>
                 </div>
               </div>
 
               {/* Instant WhatsApp Direct CTA */}
               <div className="pt-2">
                 <a
-                  href={SHOWROOM_INFO.whatsappUrl}
+                  href={salesInfo.defaultWhatsAppUrl}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="min-h-[46px] w-full flex items-center justify-center gap-2 bg-gradient-to-r from-emerald-600 to-green-500 active:scale-95 text-white font-bold py-3 px-4 rounded-xl text-xs sm:text-sm transition-transform shadow-md shadow-emerald-950/20"
                 >
                   <MessageCircle className="w-4 h-4 fill-white" />
-                  <span>Chat Langsung Mas Dimas via WA</span>
+                  <span>Chat Langsung {salesInfo.salesShortName} via WA</span>
                 </a>
               </div>
             </div>
@@ -451,7 +527,7 @@ export default function LeadFormSection({
                 <li>KTP Suami & Istri / Orang Tua</li>
                 <li>Kartu Keluarga (KK)</li>
                 <li>Bukti Penghasilan / Usaha</li>
-                <li>Bisa dibantu sampai <strong className="text-slate-900 dark:text-white">ACC 100%</strong></li>
+                <li>Proses pengajuan dibantu sampai tuntas</li>
               </ul>
             </div>
 

@@ -15,13 +15,14 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Bintang Motor Honda Blitar | Dealer Resmi Motor Honda Terlengkap",
-  description: "Website resmi Dealer Honda Bintang Motor Blitar. Informasi harga OTR terbaru, katalog motor matic premium, sport, bebek, simulasi kredit murah, dan promo diskon spesial.",
+  description: "Website resmi Dealer Honda Bintang Motor Blitar. Promo Honda Akhir Tahun: harga OTR terbaru, katalog Honda Stylo 160, BeAT, PCX 160, Vario, Scoopy, dan simulasi kredit.",
   keywords: [
     "Dealer Honda Blitar",
     "Bintang Motor Blitar",
+    "Promo Honda Akhir Tahun",
     "Kredit Motor Honda Blitar",
-    "Harga PCX 160 Blitar",
-    "Promo Honda Blitar",
+    "Harga Stylo 160 Blitar",
+    "Harga BeAT PCX Vario Scoopy Blitar",
     "Sales Honda Blitar"
   ]
 };

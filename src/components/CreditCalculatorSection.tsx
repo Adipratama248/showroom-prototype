@@ -1,13 +1,17 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { 
   Calculator, 
   ShieldCheck, 
   MessageCircle, 
   FileText 
 } from 'lucide-react';
-import { MOTORCYCLES } from '@/data/motorcycles';
+import {
+  MOTORCYCLES,
+  formatRupiah,
+} from '@/data/motorcycles';
+import { useShowroom } from '@/context/ShowroomContext';
 
 interface CreditCalculatorSectionProps {
   selectedMotorId?: string;
@@ -15,16 +19,35 @@ interface CreditCalculatorSectionProps {
   onApplyLeadForm?: (motorName: string, notes: string) => void;
 }
 
+/** Tenor acuan resmi pricelist adalah 36x. Tenor lain hanya estimasi. */
+const OFFICIAL_TENOR = 36;
+const TENOR_OPTIONS = [12, 18, 24, 30, 36];
+const DP_STEP = 100000;
+
+/** Batas atas DP: 50% dari OTR, dibulatkan ke kelipatan Rp 100.000. */
+function getMaxDp(otr: number, dpMin: number): number {
+  const max = Math.round((otr * 0.5) / DP_STEP) * DP_STEP;
+  return Math.max(dpMin, max);
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(Math.max(value, min), max);
+}
+
 export default function CreditCalculatorSection({
   selectedMotorId,
   onSelectMotorId,
   onApplyLeadForm
 }: CreditCalculatorSectionProps) {
+  const { activeMotorcycles, promo, salesInfo, buildSalesWhatsAppUrl } = useShowroom();
+  const unitList = activeMotorcycles.length > 0 ? activeMotorcycles : MOTORCYCLES;
+
   const [internalMotorId, setInternalMotorId] = useState<string>(
-    selectedMotorId || MOTORCYCLES[0].id
+    selectedMotorId || unitList[0].id
   );
-  const [dpPercentage, setDpPercentage] = useState<number>(15);
-  const [tenorMonths, setTenorMonths] = useState<number>(35);
+  // DP custom hanya berlaku untuk motor yang dipilih saat itu; ganti motor = kembali ke DP minimal.
+  const [dpOverride, setDpOverride] = useState<{ motorId: string; amount: number } | null>(null);
+  const [tenorMonths, setTenorMonths] = useState<number>(OFFICIAL_TENOR);
 
   const currentMotorId = selectedMotorId || internalMotorId;
   const handleMotorChange = (newId: string) => {
@@ -33,72 +56,97 @@ export default function CreditCalculatorSection({
   };
 
   const currentMotor = useMemo(() => {
-    return MOTORCYCLES.find((m) => m.id === currentMotorId) || MOTORCYCLES[0];
-  }, [currentMotorId]);
+    return unitList.find((m) => m.id === currentMotorId) || unitList[0];
+  }, [unitList, currentMotorId]);
+
+  const groupedUnits = useMemo(() => {
+    const groups = new Map<string, typeof unitList>();
+    for (const m of unitList) {
+      const list = groups.get(m.category) ?? [];
+      list.push(m);
+      groups.set(m.category, list);
+    }
+    return Array.from(groups.entries());
+  }, [unitList]);
+
+  const dpMax = getMaxDp(currentMotor.price, currentMotor.dpMin);
+
+  // Pilihan cepat DP: DP minimal resmi + 10% / 20% / 30% dari OTR (dibulatkan, tidak di bawah DP minimal)
+  const dpPresets = useMemo(() => {
+    const otr = currentMotor.price;
+    const toPreset = (pct: number) =>
+      clamp(Math.round((otr * pct) / 100 / DP_STEP) * DP_STEP, currentMotor.dpMin, dpMax);
+    return [
+      { key: 'min', label: 'DP Minimal', amount: currentMotor.dpMin },
+      { key: '10', label: '10%', amount: toPreset(10) },
+      { key: '20', label: '20%', amount: toPreset(20) },
+      { key: '30', label: '30%', amount: toPreset(30) }
+    ];
+  }, [currentMotor, dpMax]);
 
   const calculation = useMemo(() => {
-    const rawOtr = currentMotor?.price;
-    const otr = typeof rawOtr === 'number' && !isNaN(rawOtr) && rawOtr > 0 ? rawOtr : 20000000;
-    
-    const validDpPercentage = typeof dpPercentage === 'number' && !isNaN(dpPercentage) && dpPercentage > 0
-      ? Math.min(Math.max(dpPercentage, 5), 80)
-      : 15;
-    
-    const dpAmount = Math.round((otr * validDpPercentage) / 100);
+    const otr = Number.isFinite(currentMotor.price) && currentMotor.price > 0 ? currentMotor.price : 0;
+    const dpMin = Number.isFinite(currentMotor.dpMin) ? currentMotor.dpMin : 0;
+    const official36 = Number.isFinite(currentMotor.installment36) ? currentMotor.installment36 : 0;
+
+    const requestedDp =
+      dpOverride && dpOverride.motorId === currentMotor.id && Number.isFinite(dpOverride.amount)
+        ? dpOverride.amount
+        : dpMin;
+    const dpAmount = clamp(requestedDp, dpMin, getMaxDp(otr, dpMin));
     const pokokHutang = Math.max(0, otr - dpAmount);
 
-    const validTenor = typeof tenorMonths === 'number' && !isNaN(tenorMonths) && tenorMonths > 0
-      ? tenorMonths
-      : 35;
+    const tenor = TENOR_OPTIONS.includes(tenorMonths) ? tenorMonths : OFFICIAL_TENOR;
+    const isOfficial = dpAmount === dpMin && tenor === OFFICIAL_TENOR;
 
-    let annualRate = 0.22;
-    if (validTenor <= 11) annualRate = 0.18;
-    else if (validTenor <= 23) annualRate = 0.20;
+    // Bunga flat tahunan tersirat dari pricelist resmi (DP minimal, 36x), dipakai untuk estimasi DP/tenor lain.
+    const basePokok = Math.max(0, otr - dpMin);
+    const flatAnnualRate =
+      basePokok > 0 && official36 > 0
+        ? Math.max(0, ((official36 * OFFICIAL_TENOR) / basePokok - 1) / (OFFICIAL_TENOR / 12))
+        : 0;
 
-    const totalInterest = pokokHutang * (annualRate * (validTenor / 12));
-    const totalHutang = pokokHutang + totalInterest;
-    const monthlyInstallment = Math.round(totalHutang / validTenor);
+    const estimated = Math.round((pokokHutang * (1 + flatAnnualRate * (tenor / 12))) / tenor / 1000) * 1000;
+    const rawMonthly = isOfficial ? official36 : estimated;
+    const monthlyInstallment = Number.isFinite(rawMonthly) ? Math.max(0, rawMonthly) : 0;
 
-    const formatRp = (val: number) => {
-      if (typeof val !== 'number' || isNaN(val) || !isFinite(val)) {
-        return 'Rp 0';
-      }
-      return new Intl.NumberFormat('id-ID', {
-        style: 'currency',
-        currency: 'IDR',
-        maximumFractionDigits: 0
-      }).format(val);
-    };
+    const dpPercent = otr > 0 ? ((dpAmount / otr) * 100).toFixed(1).replace('.', ',') : '0';
 
     return {
+      tenor,
+      isOfficial,
       dpAmount,
-      dpFormatted: formatRp(dpAmount),
+      dpPercent,
+      dpFormatted: formatRupiah(dpAmount),
+      pokokHutangFormatted: formatRupiah(pokokHutang),
       monthlyInstallment,
-      installmentFormatted: formatRp(monthlyInstallment),
-      totalPembayaran: formatRp(dpAmount + totalHutang),
-      pokokHutangFormatted: formatRp(pokokHutang)
+      installmentFormatted: formatRupiah(monthlyInstallment),
+      totalPembayaranFormatted: formatRupiah(dpAmount + monthlyInstallment * tenor)
     };
-  }, [currentMotor, dpPercentage, tenorMonths]);
+  }, [currentMotor, dpOverride, tenorMonths]);
 
-  const simulationWhatsAppUrl = useMemo(() => {
-    const text = encodeURIComponent(
-      `Halo Mas Dimas (Honda Blitar), saya ingin mengajukan kredit dengan rincian berikut:\n` +
-      `• Model: ${currentMotor.name}\n` +
-      `• Harga OTR: ${currentMotor.priceFormatted}\n` +
-      `• Uang Muka (DP): ${calculation.dpFormatted} (${dpPercentage}%)\n` +
-      `• Tenor: ${tenorMonths} Bulan\n` +
-      `• Estimasi Cicilan: ${calculation.installmentFormatted} / bulan\n\n` +
-      `Apakah persyaratan KTP & KK bisa dijemput ke rumah saya? Terima kasih.`
-    );
-    return `https://wa.me/6281234567890?text=${text}`;
-  }, [currentMotor, calculation, dpPercentage, tenorMonths]);
+  const simulationLabel = calculation.isOfficial ? 'sesuai pricelist resmi' : 'estimasi';
+
+  const simulationWhatsAppUrl = useMemo(
+    () =>
+      buildSalesWhatsAppUrl(
+        `Halo ${salesInfo.salesShortName}, saya ingin mengajukan kredit dengan rincian berikut:\n` +
+        `• Model: ${currentMotor.name}\n` +
+        `• Harga OTR: ${currentMotor.priceFormatted}\n` +
+        `• DP Bayar: ${calculation.dpFormatted} (${calculation.dpPercent}%)\n` +
+        `• Tenor: ${calculation.tenor} Bulan\n` +
+        `• Angsuran: ${calculation.installmentFormatted} / bulan (${simulationLabel})\n\n` +
+        `Mohon info persyaratan dan proses selanjutnya. Terima kasih.`
+      ),
+    [buildSalesWhatsAppUrl, salesInfo.salesShortName, currentMotor, calculation, simulationLabel]
+  );
 
   const handleDirectForm = (e: React.MouseEvent) => {
     e.preventDefault();
     if (onApplyLeadForm) {
       onApplyLeadForm(
         currentMotor.name,
-        `Pengajuan Kredit: DP ${calculation.dpFormatted} (${dpPercentage}%), Tenor ${tenorMonths} Bulan, Angsuran ${calculation.installmentFormatted}`
+        `Pengajuan Kredit: DP ${calculation.dpFormatted} (${calculation.dpPercent}%), Tenor ${calculation.tenor} Bulan, Angsuran ${calculation.installmentFormatted} (${simulationLabel})`
       );
     }
     const el = document.getElementById('kontak');
@@ -121,7 +169,7 @@ export default function CreditCalculatorSection({
             Simulasi Kredit Motor Honda
           </h2>
           <p className="text-slate-600 dark:text-neutral-400 text-xs sm:text-base mt-2">
-            Hitung perkiraan angsuran bulanan sesuai kemampuan Anda dengan pilihan DP fleksibel dan tenor hingga 35 bulan.
+            Pilih tipe motor: DP minimal dan angsuran 36x otomatis mengikuti pricelist resmi. Ubah DP atau tenor untuk melihat estimasi lainnya.
           </p>
         </div>
 
@@ -133,63 +181,77 @@ export default function CreditCalculatorSection({
             
             {/* 1. Pilih Model Motor */}
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-neutral-300 mb-2">
+              <label htmlFor="calc-motor" className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-neutral-300 mb-2">
                 1. Pilih Tipe Motor Honda:
               </label>
               <select
-                value={currentMotorId}
+                id="calc-motor"
+                value={currentMotor.id}
                 onChange={(e) => handleMotorChange(e.target.value)}
                 className="w-full min-h-[48px] bg-slate-50 dark:bg-neutral-950 border border-slate-300 dark:border-neutral-700 focus:border-red-500 rounded-xl px-4 py-3.5 text-slate-900 dark:text-white font-semibold text-sm outline-none transition-colors"
               >
-                {MOTORCYCLES.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name} - {m.priceFormatted}
-                  </option>
+                {groupedUnits.map(([categoryName, variants]) => (
+                  <optgroup key={categoryName} label={categoryName}>
+                    {variants.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name} - {m.priceFormatted}
+                      </option>
+                    ))}
+                  </optgroup>
                 ))}
               </select>
+              <p className="text-[11px] text-slate-500 dark:text-neutral-400 mt-1.5">
+                Harga OTR: <span className="font-bold text-slate-800 dark:text-neutral-200">{currentMotor.priceFormatted}</span>
+                {' · '}DP minimal: <span className="font-bold text-amber-600 dark:text-amber-400">{currentMotor.dpFormatted}</span>
+              </p>
             </div>
 
             {/* 2. Pilihan Uang Muka (DP) */}
             <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-neutral-300">
-                  2. Uang Muka (DP):
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <label htmlFor="calc-dp" className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-neutral-300">
+                  2. DP Bayar:
                 </label>
-                <span className="text-sm font-extrabold text-amber-600 dark:text-amber-400">
-                  {dpPercentage}% ({calculation.dpFormatted})
+                <span className="text-sm font-extrabold text-amber-600 dark:text-amber-400 text-right">
+                  {calculation.dpFormatted} ({calculation.dpPercent}%)
                 </span>
               </div>
 
               {/* DP Preset Pills */}
-              <div className="grid grid-cols-4 gap-2 mb-3">
-                {[10, 15, 20, 30].map((pct) => (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mb-3">
+                {dpPresets.map((preset) => (
                   <button
-                    key={pct}
+                    key={preset.key}
                     type="button"
-                    onClick={() => setDpPercentage(pct)}
-                    className={`min-h-[44px] py-2 px-2 rounded-xl text-xs font-bold active:scale-95 transition-all ${
-                      dpPercentage === pct
+                    aria-pressed={calculation.dpAmount === preset.amount}
+                    onClick={() => setDpOverride({ motorId: currentMotor.id, amount: preset.amount })}
+                    className={`min-h-[48px] py-2 px-2 rounded-xl text-xs font-bold active:scale-95 transition-all leading-tight ${
+                      calculation.dpAmount === preset.amount
                         ? 'bg-red-600 text-white shadow-md shadow-red-600/30'
                         : 'bg-slate-50 dark:bg-neutral-950 text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-neutral-800 border border-slate-200 dark:border-neutral-800'
                     }`}
                   >
-                    {pct}% DP
+                    <span className="block">{preset.label}</span>
+                    <span className="block text-[10px] font-semibold opacity-80">{formatRupiah(preset.amount)}</span>
                   </button>
                 ))}
               </div>
 
               <input
+                id="calc-dp"
                 type="range"
-                min={10}
-                max={50}
-                step={5}
-                value={dpPercentage}
-                onChange={(e) => setDpPercentage(Number(e.target.value))}
+                min={currentMotor.dpMin}
+                max={dpMax}
+                step={DP_STEP}
+                value={calculation.dpAmount}
+                onChange={(e) =>
+                  setDpOverride({ motorId: currentMotor.id, amount: Number(e.target.value) })
+                }
                 className="w-full accent-red-600 h-3 bg-slate-200 dark:bg-neutral-950 rounded-lg cursor-pointer"
               />
-              <div className="flex justify-between text-[11px] text-slate-500 dark:text-neutral-500 mt-1">
-                <span>Minimal 10% (DP Murah)</span>
-                <span>Maksimal 50%</span>
+              <div className="flex justify-between gap-2 text-[11px] text-slate-500 dark:text-neutral-500 mt-1">
+                <span>Minimal {formatRupiah(currentMotor.dpMin)}</span>
+                <span>Maks. {formatRupiah(dpMax)}</span>
               </div>
             </div>
 
@@ -200,35 +262,39 @@ export default function CreditCalculatorSection({
                   3. Jangka Waktu (Tenor):
                 </label>
                 <span className="text-sm font-extrabold text-slate-900 dark:text-white">
-                  {tenorMonths} Bulan
+                  {calculation.tenor} Bulan
                 </span>
               </div>
 
               <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
-                {[11, 17, 23, 29, 35].map((tenor) => (
+                {TENOR_OPTIONS.map((tenor) => (
                   <button
                     key={tenor}
                     type="button"
+                    aria-pressed={calculation.tenor === tenor}
                     onClick={() => setTenorMonths(tenor)}
                     className={`min-h-[44px] py-2 px-1 sm:px-2 rounded-xl text-[11px] sm:text-xs font-bold whitespace-nowrap text-center active:scale-95 transition-all ${
-                      tenorMonths === tenor
+                      calculation.tenor === tenor
                         ? 'bg-red-600 text-white shadow-md shadow-red-600/30'
                         : 'bg-slate-50 dark:bg-neutral-950 text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-neutral-800 border border-slate-200 dark:border-neutral-800'
                     }`}
                   >
-                    {tenor} Bln
+                    {tenor}x
                   </button>
                 ))}
               </div>
+              <p className="text-[11px] text-slate-500 dark:text-neutral-400 mt-1.5">
+                Tenor 36x dengan DP minimal adalah acuan resmi pricelist.
+              </p>
             </div>
 
             {/* Leasing Partners Disclaimer */}
-            <div className="p-3 bg-slate-50 dark:bg-neutral-950/70 rounded-xl border border-slate-200 dark:border-neutral-800/80 flex items-center justify-between text-xs text-slate-600 dark:text-neutral-400">
+            <div className="p-3 bg-slate-50 dark:bg-neutral-950/70 rounded-xl border border-slate-200 dark:border-neutral-800/80 flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-neutral-400">
               <span className="flex items-center gap-1.5 font-medium">
                 <ShieldCheck className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-                Mitra Resmi: FIFGROUP, Adira, OTO
+                Konsultasi angsuran langsung dengan sales
               </span>
-              <span className="text-slate-400 dark:text-neutral-500 text-[11px]">Terdaftar OJK</span>
+              <span className="text-slate-400 dark:text-neutral-500 text-[11px] whitespace-nowrap">Via WhatsApp</span>
             </div>
 
           </div>
@@ -239,8 +305,14 @@ export default function CreditCalculatorSection({
               <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-neutral-500">
                 Ringkasan Kredit
               </span>
-              <span className="px-3 py-1 bg-red-100 dark:bg-red-600/20 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-500/30 text-xs font-bold rounded-full whitespace-nowrap">
-                Estimasi Instan
+              <span
+                className={`px-3 py-1 border text-xs font-bold rounded-full whitespace-nowrap ${
+                  calculation.isOfficial
+                    ? 'bg-emerald-100 dark:bg-emerald-600/20 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/30'
+                    : 'bg-red-100 dark:bg-red-600/20 text-red-600 dark:text-red-400 border-red-200 dark:border-red-500/30'
+                }`}
+              >
+                {calculation.isOfficial ? 'Sesuai Pricelist' : 'Estimasi'}
               </span>
             </div>
 
@@ -264,33 +336,29 @@ export default function CreditCalculatorSection({
             {/* Monthly Installment Highlight */}
             <div className="py-5 text-center">
               <span className="text-xs uppercase tracking-wider text-slate-500 dark:text-neutral-400 font-bold">
-                Estimasi Angsuran Bulanan:
+                {calculation.isOfficial ? 'Angsuran Bulanan (Pricelist):' : 'Estimasi Angsuran Bulanan:'}
               </span>
               <div className="text-3xl sm:text-4xl font-black text-transparent bg-clip-text bg-gradient-to-r from-red-600 to-amber-500 dark:from-red-500 dark:to-amber-400 mt-1">
                 {calculation.installmentFormatted}
               </div>
               <span className="text-xs text-slate-500 dark:text-neutral-400 font-medium">
-                Selama {tenorMonths} Bulan
+                Selama {calculation.tenor} Bulan
               </span>
             </div>
 
             {/* Financial Details Table */}
             <div className="space-y-2.5 p-3.5 bg-slate-50 dark:bg-neutral-950/80 rounded-2xl border border-slate-200 dark:border-neutral-800 text-xs">
-              <div className="flex justify-between items-center text-slate-700 dark:text-neutral-300">
-                <span>Uang Muka (DP {dpPercentage}%):</span>
+              <div className="flex justify-between items-center gap-2 text-slate-700 dark:text-neutral-300">
+                <span>DP Bayar ({calculation.dpPercent}%):</span>
                 <span className="font-bold text-amber-600 dark:text-amber-400">{calculation.dpFormatted}</span>
               </div>
-              <div className="flex justify-between items-center text-slate-700 dark:text-neutral-300">
-                <span>Pokok Pembiayaan:</span>
+              <div className="flex justify-between items-center gap-2 text-slate-700 dark:text-neutral-300">
+                <span>Sisa Pembiayaan (OTR - DP):</span>
                 <span className="font-bold text-slate-900 dark:text-white">{calculation.pokokHutangFormatted}</span>
               </div>
-              <div className="flex justify-between items-center text-slate-700 dark:text-neutral-300">
-                <span>Potongan Tenor Spesial:</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400">Gratis s/d 2 Bulan*</span>
-              </div>
-              <div className="flex justify-between items-center text-slate-700 dark:text-neutral-300 border-t border-slate-200 dark:border-neutral-800 pt-2">
-                <span>Bonus Pembelian Kredit:</span>
-                <span className="font-semibold text-slate-800 dark:text-neutral-200">Helm + Jaket + Oli 1 Thn</span>
+              <div className="flex justify-between items-center gap-2 text-slate-700 dark:text-neutral-300 border-t border-slate-200 dark:border-neutral-800 pt-2">
+                <span>Total DP + {calculation.tenor}x Angsuran:</span>
+                <span className="font-semibold text-slate-800 dark:text-neutral-200">{calculation.totalPembayaranFormatted}</span>
               </div>
             </div>
 
@@ -317,7 +385,7 @@ export default function CreditCalculatorSection({
             </div>
 
             <p className="text-[10px] text-slate-400 dark:text-neutral-500 text-center mt-3">
-              *Estimasi awal. Perhitungan riil dapat lebih murah dengan subsidi DP dealer resmi.
+              *DP minimal dengan tenor 36x sesuai pricelist {promo.title}. DP atau tenor lain adalah estimasi dan dapat berbeda dengan perhitungan resmi leasing.
             </p>
 
           </div>

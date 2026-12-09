@@ -2,9 +2,10 @@
 
 import React from 'react';
 import { MessageCircle, Calculator } from 'lucide-react';
-import { SHOWROOM_INFO } from '@/data/motorcycles';
+import { useShowroom } from '@/context/ShowroomContext';
 
 export default function StickyMobileBar() {
+  const { salesInfo } = useShowroom();
   const scrollToCreditSimulation = (e: React.MouseEvent) => {
     e.preventDefault();
     const element = document.getElementById('simulasi-kredit');
@@ -32,7 +33,7 @@ export default function StickyMobileBar() {
 
         {/* Tombol 2: Chat WhatsApp Sales (7 Kolom) */}
         <a
-          href={SHOWROOM_INFO.whatsappUrl}
+          href={salesInfo.defaultWhatsAppUrl}
           target="_blank"
           rel="noopener noreferrer"
           className="col-span-7 min-h-[46px] flex items-center justify-center gap-2 py-3 px-3 rounded-2xl bg-gradient-to-r from-emerald-600 via-emerald-500 to-green-500 active:scale-95 text-white font-extrabold text-xs shadow-lg shadow-emerald-950/20 transition-transform"

@@ -13,6 +13,8 @@ import {
   Sparkles
 } from 'lucide-react';
 
+import { SHOWROOM_INFO } from '@/data/motorcycles';
+
 interface MultiUserModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -91,7 +93,7 @@ export default function MultiUserModal({ isOpen, onClose }: MultiUserModalProps)
               }`}
             >
               <Briefcase className="w-4 h-4 flex-shrink-0" />
-              <span>2. Sales Counter (Mas Dimas)</span>
+              <span>2. {SHOWROOM_INFO.salesRole} ({SHOWROOM_INFO.salesShortName})</span>
             </button>
 
             <button
@@ -169,7 +171,7 @@ export default function MultiUserModal({ isOpen, onClose }: MultiUserModalProps)
             <div className="space-y-4 animate-in fade-in duration-200">
               <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 text-xs">
                 <span className="font-bold text-emerald-600 dark:text-emerald-400 block mb-1">
-                  Fitur untuk Sales Counter (Mas Dimas Pratama):
+                  Fitur untuk {SHOWROOM_INFO.salesRole} ({SHOWROOM_INFO.salesName}):
                 </span>
                 Menerima notifikasi leads baru secara real-time dari formulir website, mengelola prospek calon pembeli, serta melacak komisi penjualan.
               </div>
@@ -237,7 +239,7 @@ export default function MultiUserModal({ isOpen, onClose }: MultiUserModalProps)
                 </div>
                 <div className="p-4 rounded-2xl bg-slate-50 dark:bg-neutral-950 border border-slate-200 dark:border-neutral-800 col-span-2 sm:col-span-1">
                   <span className="text-[10px] uppercase font-bold text-slate-500 dark:text-neutral-400 block">Top Sales Bulan Ini</span>
-                  <span className="text-sm sm:text-base font-black text-amber-500 mt-1 block">Dimas Pratama</span>
+                  <span className="text-sm sm:text-base font-black text-amber-500 mt-1 block">{SHOWROOM_INFO.salesName}</span>
                   <span className="text-[10px] text-slate-500 dark:text-neutral-400">18 Unit Berhasil Closing</span>
                 </div>
               </div>

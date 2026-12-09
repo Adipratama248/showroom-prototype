@@ -10,9 +10,10 @@ import {
   ArrowUp, 
   ShieldCheck 
 } from 'lucide-react';
-import { SHOWROOM_INFO } from '@/data/motorcycles';
+import { useShowroom } from '@/context/ShowroomContext';
 
 export default function Footer() {
+  const { salesInfo } = useShowroom();
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -31,8 +32,8 @@ export default function Footer() {
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xl font-black text-white uppercase tracking-tight">
-                    Bintang Motor
+                  <span className="text-lg sm:text-xl font-black text-white uppercase tracking-tight">
+                    {salesInfo.dealerName}
                   </span>
                   <span className="px-2 py-0.5 text-[10px] font-extrabold uppercase bg-red-600 text-white rounded-md">
                     HONDA
@@ -101,19 +102,26 @@ export default function Footer() {
             <div className="space-y-2 text-xs text-neutral-400">
               <p className="flex items-start gap-2.5">
                 <MapPin className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
-                <span>{SHOWROOM_INFO.address}</span>
+                <span>{salesInfo.address}</span>
               </p>
               <p className="flex items-center gap-2.5">
                 <Clock className="w-4 h-4 text-red-500 flex-shrink-0" />
-                <span>{SHOWROOM_INFO.operationalHours}</span>
+                <span>{salesInfo.operationalHours}</span>
               </p>
               <p className="flex items-center gap-2.5">
                 <Phone className="w-4 h-4 text-red-500 flex-shrink-0" />
-                <span>{SHOWROOM_INFO.phone} (Sales Counter)</span>
+                <a
+                  href={salesInfo.defaultWhatsAppUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-emerald-400 transition-colors"
+                >
+                  {salesInfo.phoneDisplay} ({salesInfo.salesName})
+                </a>
               </p>
               <p className="flex items-center gap-2.5">
                 <Mail className="w-4 h-4 text-red-500 flex-shrink-0" />
-                <span>{SHOWROOM_INFO.email}</span>
+                <span>{salesInfo.email}</span>
               </p>
             </div>
 
@@ -165,7 +173,7 @@ export default function Footer() {
         {/* Bottom Bar: Copyright & Back to Top */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-500">
           <p>
-            &copy; 2026 {SHOWROOM_INFO.name}. Seluruh Hak Cipta Dilindungi Undang-Undang.
+            &copy; 2026 {salesInfo.dealerName}. Seluruh Hak Cipta Dilindungi Undang-Undang.
           </p>
 
           <button
