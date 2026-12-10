@@ -12,16 +12,23 @@ import {
   ArrowLeft,
   ShieldCheck,
   AlertCircle,
+  Clock,
   Loader2,
 } from 'lucide-react';
 import { createClient } from '@/lib/supabase/client';
+import { recordAdminActivity } from '@/components/admin/IdleLogoutGuard';
 
 interface AdminLoginProps {
   dealerName?: string;
+  reason?: string;
 }
 
-export default function AdminLogin({ dealerName = 'Bintang Motor Honda Blitar' }: AdminLoginProps) {
+export default function AdminLogin({
+  dealerName = 'Bintang Motor Honda Blitar',
+  reason,
+}: AdminLoginProps) {
   const router = useRouter();
+  const isIdleExpired = reason === 'idle';
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -56,6 +63,10 @@ export default function AdminLogin({ dealerName = 'Bintang Motor Honda Blitar' }
         return;
       }
 
+      recordAdminActivity();
+      if (isIdleExpired) {
+        router.replace('/admin');
+      }
       router.refresh();
     } catch {
       setError('Terjadi kesalahan koneksi. Silakan coba lagi beberapa saat.');
@@ -86,6 +97,18 @@ export default function AdminLogin({ dealerName = 'Bintang Motor Honda Blitar' }
         {/* Login Card */}
         <div className="bg-white border border-slate-200/90 rounded-3xl p-6 sm:p-8 shadow-xl shadow-slate-200/60">
           <form onSubmit={handleSubmit} className="space-y-4">
+            {isIdleExpired && !error && (
+              <div
+                role="status"
+                className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium flex items-start gap-2"
+              >
+                <Clock className="w-4 h-4 flex-shrink-0 mt-0.5 text-amber-600" />
+                <span>
+                  Sesi otomatis berakhir karena tidak ada aktivitas selama 15 menit. Silakan login kembali.
+                </span>
+              </div>
+            )}
+
             {error && (
               <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-red-500" />

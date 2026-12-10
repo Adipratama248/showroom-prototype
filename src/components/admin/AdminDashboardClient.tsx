@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useShowroom } from '@/context/ShowroomContext';
 import { createClient } from '@/lib/supabase/client';
+import { clearAdminActivity } from '@/components/admin/IdleLogoutGuard';
 import UnitsTab from '@/components/admin/UnitsTab';
 import PromoTab from '@/components/admin/PromoTab';
 import ProfileTab from '@/components/admin/ProfileTab';
@@ -85,6 +86,7 @@ export default function AdminDashboardClient({ userEmail }: AdminDashboardClient
   const handleLogout = async () => {
     setIsLoggingOut(true);
     try {
+      clearAdminActivity();
       const supabase = createClient();
       await supabase.auth.signOut();
       router.refresh();

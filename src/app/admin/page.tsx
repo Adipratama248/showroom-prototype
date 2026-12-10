@@ -5,10 +5,18 @@ import { fetchAdminShowroomData } from '@/lib/supabase/queries';
 import { ShowroomProvider } from '@/context/ShowroomContext';
 import AdminLogin from '@/components/admin/AdminLogin';
 import AdminDashboardClient from '@/components/admin/AdminDashboardClient';
+import IdleLogoutGuard from '@/components/admin/IdleLogoutGuard';
 
-async function AdminGate() {
+interface AdminPageProps {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}
+
+async function AdminGate({ searchParams }: AdminPageProps) {
   await connection();
-  const supabase = await createClient();
+  const [supabase, resolvedSearchParams] = await Promise.all([
+    createClient(),
+    searchParams,
+  ]);
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -20,13 +28,22 @@ async function AdminGate() {
       .eq('id', 1)
       .maybeSingle();
 
-    return <AdminLogin dealerName={settingsRow?.dealer_name || undefined} />;
+    const reasonParam = resolvedSearchParams.reason;
+    const reason = Array.isArray(reasonParam) ? reasonParam[0] : reasonParam;
+
+    return (
+      <AdminLogin
+        dealerName={settingsRow?.dealer_name || undefined}
+        reason={reason}
+      />
+    );
   }
 
   const initialData = await fetchAdminShowroomData();
 
   return (
     <ShowroomProvider initialData={initialData}>
+      <IdleLogoutGuard />
       <AdminDashboardClient userEmail={user.email ?? ''} />
     </ShowroomProvider>
   );
@@ -45,10 +62,10 @@ function AdminLoadingShell() {
   );
 }
 
-export default function AdminPage() {
+export default function AdminPage({ searchParams }: AdminPageProps) {
   return (
     <Suspense fallback={<AdminLoadingShell />}>
-      <AdminGate />
+      <AdminGate searchParams={searchParams} />
     </Suspense>
   );
 }

@@ -22,7 +22,11 @@ import {
   resolveSpecProfile,
 } from '@/data/motorcycles';
 import { UnitInput, useShowroom } from '@/context/ShowroomContext';
-import { uploadImageAsset } from '@/lib/supabase/storage';
+import {
+  IMAGE_ACCEPT_ATTR,
+  uploadImageAsset,
+  validateImageFile,
+} from '@/lib/supabase/storage';
 
 interface UnitsTabProps {
   onNotify: (message: string, type?: 'success' | 'error') => void;
@@ -157,6 +161,14 @@ export default function UnitsTab({ onNotify }: UnitsTabProps) {
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    const validationError = validateImageFile(file);
+    if (validationError) {
+      onNotify(validationError, 'error');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
     setIsUploading(true);
     try {
       const publicUrl = await uploadImageAsset(file, 'motors', 1080);
@@ -674,7 +686,7 @@ export default function UnitsTab({ onNotify }: UnitsTabProps) {
                     <input
                       ref={fileInputRef}
                       type="file"
-                      accept="image/*"
+                      accept={IMAGE_ACCEPT_ATTR}
                       onChange={handleImageUpload}
                       className="hidden"
                     />
@@ -693,6 +705,9 @@ export default function UnitsTab({ onNotify }: UnitsTabProps) {
                         {isUploading ? 'Mengunggah ke Supabase...' : 'Upload Foto dari HP / Laptop'}
                       </span>
                     </button>
+                    <p className="text-[11px] text-slate-500">
+                      Format JPG/PNG/WebP, maks. 3 MB
+                    </p>
 
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-[10px] text-slate-400 font-semibold w-full">

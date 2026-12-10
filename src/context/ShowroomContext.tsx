@@ -24,6 +24,7 @@ import {
 } from '@/lib/supabase/mappers';
 import { DbLead, DbMotor, DbPromo, DbSiteSettings } from '@/lib/supabase/types';
 import { revalidateShowroomPaths } from '@/app/actions';
+import { validateLeadInput } from '@/lib/leadValidation';
 
 export interface ShowroomStoreData {
   motorcycles: Motorcycle[];
@@ -338,14 +339,25 @@ export function ShowroomProvider({ children, initialData }: ShowroomProviderProp
   );
 
   const addLead = useCallback(async (lead: NewLeadInput): Promise<void> => {
+    const validation = validateLeadInput({
+      customerName: lead.customerName,
+      phone: lead.phone,
+      notes: lead.notes,
+    });
+
+    if (!validation.valid || !validation.sanitized) {
+      throw new Error(validation.error || 'Data pemesanan tidak valid.');
+    }
+
     const supabase = createClient();
     const insertPayload = {
-      customer_name: lead.customerName.trim(),
-      phone: lead.phone.trim(),
+      customer_name: validation.sanitized.customerName,
+      phone: validation.sanitized.phone,
       interested_motor: lead.motorName.trim(),
       payment_type: lead.paymentType,
       region: lead.domicile.trim(),
-      notes: lead.notes.trim() || 'Pengajuan dari formulir website showroom.',
+      notes:
+        validation.sanitized.notes || 'Pengajuan dari formulir website showroom.',
       status: 'Baru' as const,
     };
 

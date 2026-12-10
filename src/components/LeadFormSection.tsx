@@ -16,6 +16,13 @@ import {
 } from 'lucide-react';
 import { MOTORCYCLES } from '@/data/motorcycles';
 import { useShowroom } from '@/context/ShowroomContext';
+import {
+  LEAD_NAME_MAX,
+  LEAD_NOTES_MAX,
+  getLeadCooldownRemainingSeconds,
+  recordLeadSubmission,
+  validateLeadInput,
+} from '@/lib/leadValidation';
 
 interface LeadFormSectionProps {
   selectedMotor?: string;
@@ -37,6 +44,7 @@ export default function LeadFormSection({
 
   const [fullName, setFullName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [companyFax, setCompanyFax] = useState('');
   const [internalMotor, setInternalMotor] = useState(unitList[0].name);
   const [paymentType, setPaymentType] = useState<'Kredit' | 'Cash'>('Kredit');
   const [domicile, setDomicile] = useState('Kota Blitar');
@@ -74,17 +82,52 @@ export default function LeadFormSection({
   }, [buildSalesWhatsAppUrl, salesInfo.salesShortName, salesInfo.salesName, salesInfo.dealerName, promo.title, fullName, phoneNumber, domicile, selectedMotor, paymentType, message]);
 
   const handleQuickWhatsApp = async () => {
+    // Proteksi honeypot anti-spam: jika terisi bot, hentikan tanpa insert ke Supabase
+    if (companyFax.trim() !== '') {
+      return;
+    }
+
     setFormError('');
+
+    const hasLeadDetails = fullName.trim() !== '' || phoneNumber.trim() !== '';
+
+    // Jika pengunjung tidak mengisi nama & nomor HP di mode Quick WA, langsung buka WhatsApp tanpa menyimpan data kosong ke tabel leads
+    if (!hasLeadDetails) {
+      window.open(instantWhatsAppUrl, '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    const cooldownSeconds = getLeadCooldownRemainingSeconds();
+    if (cooldownSeconds > 0) {
+      setFormError(
+        `Anda baru saja mengirim permintaan. Mohon tunggu ${cooldownSeconds} detik sebelum mengirim lagi.`
+      );
+      return;
+    }
+
+    const quickNotes = message.trim() || 'Order instan via tombol 1-Klik WhatsApp.';
+    const validation = validateLeadInput({
+      customerName: fullName,
+      phone: phoneNumber,
+      notes: quickNotes,
+    });
+
+    if (!validation.valid) {
+      setFormError(validation.error || 'Mohon lengkapi nama dan nomor WhatsApp yang valid.');
+      return;
+    }
+
     setIsQuickSending(true);
     try {
       await addLead({
-        customerName: fullName.trim() || 'Pengunjung Website (Quick WA)',
-        phone: phoneNumber.trim() || '-',
+        customerName: fullName,
+        phone: phoneNumber,
         motorName: selectedMotor,
         paymentType,
         domicile,
-        notes: message.trim() || 'Order instan via tombol 1-Klik WhatsApp.',
+        notes: quickNotes,
       });
+      recordLeadSubmission();
     } catch {
       // Tetap buka tautan WhatsApp agar calon pembeli tidak terhambat bila jaringan lambat
     } finally {
@@ -95,8 +138,28 @@ export default function LeadFormSection({
 
   const handleSubmitFull = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName.trim() || !phoneNumber.trim()) {
-      setFormError('Mohon isi Nama Lengkap dan Nomor WhatsApp Anda terlebih dahulu.');
+
+    // Proteksi honeypot anti-spam: jika terisi bot, hentikan tanpa insert ke Supabase
+    if (companyFax.trim() !== '') {
+      return;
+    }
+
+    const cooldownSeconds = getLeadCooldownRemainingSeconds();
+    if (cooldownSeconds > 0) {
+      setFormError(
+        `Anda baru saja mengirim formulir. Mohon tunggu ${cooldownSeconds} detik sebelum mengirim lagi.`
+      );
+      return;
+    }
+
+    const validation = validateLeadInput({
+      customerName: fullName,
+      phone: phoneNumber,
+      notes: message,
+    });
+
+    if (!validation.valid) {
+      setFormError(validation.error || 'Mohon periksa kembali data formulir Anda.');
       return;
     }
 
@@ -111,6 +174,7 @@ export default function LeadFormSection({
         domicile,
         notes: message,
       });
+      recordLeadSubmission();
       setIsSubmitted(true);
       window.open(instantWhatsAppUrl, '_blank', 'noopener,noreferrer');
     } catch (err) {
@@ -186,7 +250,33 @@ export default function LeadFormSection({
 
             {/* TAB 1: QUICK WHATSAPP ORDER */}
             {formMode === 'quick-wa' && (
-              <div className="space-y-4 animate-in fade-in duration-200">
+              <div className="space-y-4 animate-in fade-in duration-200 relative">
+                {/* Honeypot anti-spam */}
+                <div
+                  aria-hidden="true"
+                  className="sr-only opacity-0 pointer-events-none absolute -left-[9999px]"
+                >
+                  <label htmlFor="quick-company-fax">Company Fax</label>
+                  <input
+                    id="quick-company-fax"
+                    name="company_fax"
+                    type="text"
+                    tabIndex={-1}
+                    autoComplete="off"
+                    value={companyFax}
+                    onChange={(e) => setCompanyFax(e.target.value)}
+                  />
+                </div>
+
+                {formError && (
+                  <div
+                    role="alert"
+                    className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-xs font-semibold text-red-600 dark:text-red-300"
+                  >
+                    {formError}
+                  </div>
+                )}
+
                 <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 rounded-2xl flex items-center gap-2.5 text-xs text-emerald-800 dark:text-emerald-300">
                   <Sparkles className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0" />
                   <span>Cukup pilih motor dan klik kirim, pesan WhatsApp tersusun otomatis!</span>
@@ -241,7 +331,7 @@ export default function LeadFormSection({
                   </div>
                 </div>
 
-                {/* Nama Singkat & Domisili (Opsional) */}
+                {/* Nama Singkat, No. WA & Domisili (Opsional) */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-neutral-300 mb-1.5">
@@ -249,6 +339,7 @@ export default function LeadFormSection({
                     </label>
                     <input
                       type="text"
+                      maxLength={LEAD_NAME_MAX}
                       placeholder="Contoh: Pak Budi"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
@@ -258,20 +349,33 @@ export default function LeadFormSection({
 
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-neutral-300 mb-1.5">
-                      Wilayah Anda:
+                      No. WhatsApp Anda (Opsional):
                     </label>
-                    <select
-                      value={domicile}
-                      onChange={(e) => setDomicile(e.target.value)}
-                      className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-300 dark:border-neutral-700 focus:border-emerald-500 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition-colors"
-                    >
-                      <option value="Kota Blitar">Kota Blitar</option>
-                      <option value="Kabupaten Blitar">Kabupaten Blitar</option>
-                      <option value="Kabupaten Kediri">Kediri</option>
-                      <option value="Kabupaten Tulungagung">Tulungagung</option>
-                      <option value="Malang / Sekitarnya">Malang / Sekitarnya</option>
-                    </select>
+                    <input
+                      type="tel"
+                      placeholder="0822xxxxxxxx"
+                      value={phoneNumber}
+                      onChange={(e) => setPhoneNumber(e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-300 dark:border-neutral-700 focus:border-emerald-500 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-neutral-500 outline-none transition-colors"
+                    />
                   </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-neutral-300 mb-1.5">
+                    Wilayah Anda:
+                  </label>
+                  <select
+                    value={domicile}
+                    onChange={(e) => setDomicile(e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-neutral-900 border border-slate-300 dark:border-neutral-700 focus:border-emerald-500 rounded-xl px-4 py-3 text-sm text-slate-900 dark:text-white outline-none transition-colors"
+                  >
+                    <option value="Kota Blitar">Kota Blitar</option>
+                    <option value="Kabupaten Blitar">Kabupaten Blitar</option>
+                    <option value="Kabupaten Kediri">Kediri</option>
+                    <option value="Kabupaten Tulungagung">Tulungagung</option>
+                    <option value="Malang / Sekitarnya">Malang / Sekitarnya</option>
+                  </select>
                 </div>
 
                 {/* Big Instant WhatsApp Button (Simpan Lead ke Supabase -> Buka WA) */}
@@ -337,9 +441,29 @@ export default function LeadFormSection({
                     </div>
                   </div>
                 ) : (
-                  <form onSubmit={handleSubmitFull} className="space-y-3.5 animate-in fade-in duration-200">
+                  <form onSubmit={handleSubmitFull} className="space-y-3.5 animate-in fade-in duration-200 relative">
+                    {/* Honeypot anti-spam */}
+                    <div
+                      aria-hidden="true"
+                      className="sr-only opacity-0 pointer-events-none absolute -left-[9999px]"
+                    >
+                      <label htmlFor="full-company-fax">Company Fax</label>
+                      <input
+                        id="full-company-fax"
+                        name="company_fax"
+                        type="text"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        value={companyFax}
+                        onChange={(e) => setCompanyFax(e.target.value)}
+                      />
+                    </div>
+
                     {formError && (
-                      <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-xs font-semibold text-red-600 dark:text-red-300">
+                      <div
+                        role="alert"
+                        className="p-3 rounded-xl bg-red-50 dark:bg-red-950/60 border border-red-200 dark:border-red-800 text-xs font-semibold text-red-600 dark:text-red-300"
+                      >
                         {formError}
                       </div>
                     )}
@@ -351,6 +475,8 @@ export default function LeadFormSection({
                         <input
                           type="text"
                           required
+                          minLength={2}
+                          maxLength={LEAD_NAME_MAX}
                           placeholder="Nama Anda"
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
@@ -424,11 +550,17 @@ export default function LeadFormSection({
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-neutral-300 mb-1">
-                        Pesan / Permintaan Simulasi DP
-                      </label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-neutral-300">
+                          Pesan / Permintaan Simulasi DP
+                        </label>
+                        <span className="text-[11px] text-slate-400 dark:text-neutral-500 font-medium">
+                          {message.length}/{LEAD_NOTES_MAX}
+                        </span>
+                      </div>
                       <textarea
                         rows={2}
+                        maxLength={LEAD_NOTES_MAX}
                         placeholder="Tulis pesan atau pertanyaan di sini..."
                         value={message}
                         onChange={(e) => setMessage(e.target.value)}

@@ -18,7 +18,14 @@ import {
 } from 'lucide-react';
 import { formatPhoneDisplay, formatWhatsappNumber } from '@/lib/whatsapp';
 import { getInitials, useShowroom } from '@/context/ShowroomContext';
-import { uploadBrochurePdf, uploadImageAsset } from '@/lib/supabase/storage';
+import {
+  IMAGE_ACCEPT_ATTR,
+  PDF_ACCEPT_ATTR,
+  uploadBrochurePdf,
+  uploadImageAsset,
+  validateImageFile,
+  validatePdfFile,
+} from '@/lib/supabase/storage';
 
 interface ProfileTabProps {
   onNotify: (message: string, type?: 'success' | 'error') => void;
@@ -47,6 +54,14 @@ export default function ProfileTab({ onNotify }: ProfileTabProps) {
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    const validationError = validateImageFile(file);
+    if (validationError) {
+      onNotify(validationError, 'error');
+      if (avatarInputRef.current) avatarInputRef.current.value = '';
+      return;
+    }
+
     setIsUploadingAvatar(true);
     try {
       const publicUrl = await uploadImageAsset(file, 'avatars', 512);
@@ -66,6 +81,14 @@ export default function ProfileTab({ onNotify }: ProfileTabProps) {
   const handleBrochureUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    const validationError = validatePdfFile(file);
+    if (validationError) {
+      onNotify(validationError, 'error');
+      if (brochureInputRef.current) brochureInputRef.current.value = '';
+      return;
+    }
+
     setIsUploadingBrochure(true);
     try {
       const publicUrl = await uploadBrochurePdf(file);
@@ -163,7 +186,7 @@ export default function ProfileTab({ onNotify }: ProfileTabProps) {
               <input
                 ref={avatarInputRef}
                 type="file"
-                accept="image/*"
+                accept={IMAGE_ACCEPT_ATTR}
                 onChange={handleAvatarUpload}
                 className="hidden"
               />
@@ -192,6 +215,9 @@ export default function ProfileTab({ onNotify }: ProfileTabProps) {
                 </button>
               )}
             </div>
+            <p className="text-[11px] text-slate-500">
+              Format JPG/PNG/WebP, maks. 3 MB
+            </p>
           </div>
         </div>
 
@@ -352,7 +378,7 @@ export default function ProfileTab({ onNotify }: ProfileTabProps) {
             <input
               ref={brochureInputRef}
               type="file"
-              accept="application/pdf,.pdf"
+              accept={PDF_ACCEPT_ATTR}
               onChange={handleBrochureUpload}
               className="hidden"
             />
@@ -398,6 +424,9 @@ export default function ProfileTab({ onNotify }: ProfileTabProps) {
               </>
             )}
           </div>
+          <p className="text-[11px] text-slate-500">
+            Format PDF, maks. 5 MB
+          </p>
         </div>
 
         <div className="pt-1">
