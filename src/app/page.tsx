@@ -1,8 +1,77 @@
 import React, { Suspense } from 'react';
 import { connection } from 'next/server';
-import { fetchPublicShowroomData } from '@/lib/supabase/queries';
+import { fetchPublicMetadata, fetchPublicShowroomData } from '@/lib/supabase/queries';
+import { SITE_URL } from '@/lib/site';
+import { formatWhatsappNumber } from '@/lib/whatsapp';
 import { ShowroomProvider } from '@/context/ShowroomContext';
 import ShowroomClientHome from '@/components/ShowroomClientHome';
+
+async function DealerJsonLd() {
+  const { salesProfile, promo } = await fetchPublicMetadata();
+  const cleanPhone = formatWhatsappNumber(salesProfile.whatsappRaw);
+  const telephone = cleanPhone ? `+${cleanPhone}` : undefined;
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': ['AutoDealer', 'LocalBusiness'],
+    name: salesProfile.dealerName,
+    description: `${promo.title} di ${salesProfile.dealerName}. Melayani penjualan motor Honda resmi harga OTR Jawa Timur secara tunai maupun kredit untuk wilayah Blitar dan sekitarnya.`,
+    url: SITE_URL,
+    image: `${SITE_URL}/opengraph-image`,
+    ...(telephone ? { telephone } : {}),
+    email: salesProfile.email,
+    address: {
+      '@type': 'PostalAddress',
+      streetAddress: salesProfile.address,
+      addressLocality: 'Blitar',
+      addressRegion: 'Jawa Timur',
+      addressCountry: 'ID',
+    },
+    areaServed: [
+      { '@type': 'City', name: 'Kota Blitar' },
+      { '@type': 'AdministrativeArea', name: 'Kabupaten Blitar' },
+      { '@type': 'AdministrativeArea', name: 'Tulungagung' },
+      { '@type': 'AdministrativeArea', name: 'Kediri' },
+    ],
+    openingHours: salesProfile.operationalHours,
+    openingHoursSpecification: [
+      {
+        '@type': 'OpeningHoursSpecification',
+        dayOfWeek: [
+          'Monday',
+          'Tuesday',
+          'Wednesday',
+          'Thursday',
+          'Friday',
+          'Saturday',
+          'Sunday',
+        ],
+        opens: '08:00',
+        closes: '17:00',
+      },
+    ],
+    brand: {
+      '@type': 'Brand',
+      name: 'Honda',
+    },
+    contactPoint: {
+      '@type': 'ContactPoint',
+      ...(telephone ? { telephone } : {}),
+      contactType: 'sales',
+      name: salesProfile.salesName,
+      availableLanguage: ['Indonesian'],
+    },
+  };
+
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{
+        __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c'),
+      }}
+    />
+  );
+}
 
 async function LiveShowroomContent() {
   await connection();
@@ -30,8 +99,11 @@ function ShowroomLoadingShell() {
 
 export default function HomePage() {
   return (
-    <Suspense fallback={<ShowroomLoadingShell />}>
-      <LiveShowroomContent />
-    </Suspense>
+    <>
+      <DealerJsonLd />
+      <Suspense fallback={<ShowroomLoadingShell />}>
+        <LiveShowroomContent />
+      </Suspense>
+    </>
   );
 }

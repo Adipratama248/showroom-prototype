@@ -1,3 +1,5 @@
+import { createClient as createSupabaseClient } from '@supabase/supabase-js';
+import { cacheLife, cacheTag } from 'next/cache';
 import { createClient } from './server';
 import {
   mapDbLeadToLeadItem,
@@ -20,6 +22,62 @@ export interface ShowroomInitialData {
   promo: PromoConfig;
   salesProfile: SalesProfile;
   leads: LeadItem[];
+}
+
+export interface PublicSiteMetadata {
+  salesProfile: SalesProfile;
+  promo: PromoConfig;
+  updatedAt?: string;
+}
+
+/**
+ * Ambil data site_settings & promos secara publik (tanpa cookies) untuk metadata,
+ * Open Graph image, dan JSON-LD dengan fallback aman bila Supabase gagal diakses.
+ */
+export async function fetchPublicMetadata(): Promise<PublicSiteMetadata> {
+  'use cache';
+  cacheLife('minutes');
+  cacheTag('showroom-metadata');
+
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+
+    if (!url || !anonKey) {
+      return {
+        salesProfile: DEFAULT_SALES_PROFILE,
+        promo: DEFAULT_PROMO_CONFIG,
+      };
+    }
+
+    const supabase = createSupabaseClient(url, anonKey, {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+      },
+    });
+
+    const [settingsRes, promoRes] = await Promise.all([
+      supabase.from('site_settings').select('*').eq('id', 1).maybeSingle(),
+      supabase.from('promos').select('*').eq('id', 1).maybeSingle(),
+    ]);
+
+    const settingsRow = settingsRes.data as DbSiteSettings | null;
+    const promoRow = promoRes.data as DbPromo | null;
+
+    return {
+      salesProfile: settingsRow
+        ? mapDbSettingsToSalesProfile(settingsRow)
+        : DEFAULT_SALES_PROFILE,
+      promo: promoRow ? mapDbPromoToPromoConfig(promoRow) : DEFAULT_PROMO_CONFIG,
+      updatedAt: settingsRow?.updated_at || promoRow?.updated_at,
+    };
+  } catch {
+    return {
+      salesProfile: DEFAULT_SALES_PROFILE,
+      promo: DEFAULT_PROMO_CONFIG,
+    };
+  }
 }
 
 export async function fetchPublicShowroomData(): Promise<ShowroomInitialData> {

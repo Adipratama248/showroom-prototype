@@ -11,37 +11,27 @@
 // Helper format & WhatsApp
 // ---------------------------------------------------------------------------
 
+import { formatPhoneDisplay, formatWhatsappNumber } from '@/lib/whatsapp';
+
+export { formatPhoneDisplay, formatWhatsappNumber };
+
 /** Format Rupiah deterministik (sama di server & client, aman dari hydration mismatch). */
 export function formatRupiah(value: number): string {
   const safe = Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
   return 'Rp ' + safe.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
-/** Nomor WhatsApp sales dalam format internasional tanpa tanda + (untuk wa.me). */
+/** Fallback nomor WhatsApp sales dalam format internasional tanpa tanda + (dipakai hanya jika site_settings kosong). */
 export const WHATSAPP_NUMBER = '6282264470003';
 
 /** Bersihkan nomor telepon menjadi format internasional 62... untuk tautan wa.me. */
 export function sanitizeWhatsAppNumber(input: string): string {
-  const digits = input.replace(/\D/g, '');
-  if (!digits) return WHATSAPP_NUMBER;
-  if (digits.startsWith('0')) return `62${digits.slice(1)}`;
-  if (digits.startsWith('8')) return `62${digits}`;
-  return digits;
-}
-
-/** Format tampilan nomor HP Indonesia yang rapi (contoh: +62 822-6447-0003). */
-export function formatPhoneDisplay(input: string): string {
-  const clean = sanitizeWhatsAppNumber(input);
-  if (clean.startsWith('62') && clean.length >= 11) {
-    const rest = clean.slice(2);
-    return `+62 ${rest.slice(0, 3)}-${rest.slice(3, 7)}-${rest.slice(7)}`;
-  }
-  return input;
+  return formatWhatsappNumber(input) || WHATSAPP_NUMBER;
 }
 
 /** Bangun tautan WhatsApp: https://wa.me/<number>?text=... */
 export function buildWhatsAppUrl(message?: string, phoneNumber?: string): string {
-  const cleanNumber = phoneNumber ? sanitizeWhatsAppNumber(phoneNumber) : WHATSAPP_NUMBER;
+  const cleanNumber = formatWhatsappNumber(phoneNumber ?? '') || WHATSAPP_NUMBER;
   const base = `https://wa.me/${cleanNumber}`;
   return message ? `${base}?text=${encodeURIComponent(message)}` : base;
 }

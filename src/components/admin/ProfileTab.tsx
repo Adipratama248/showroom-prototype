@@ -16,7 +16,7 @@ import {
   ExternalLink,
   Loader2,
 } from 'lucide-react';
-import { formatPhoneDisplay, sanitizeWhatsAppNumber } from '@/data/motorcycles';
+import { formatPhoneDisplay, formatWhatsappNumber } from '@/lib/whatsapp';
 import { getInitials, useShowroom } from '@/context/ShowroomContext';
 import { uploadBrochurePdf, uploadImageAsset } from '@/lib/supabase/storage';
 
@@ -84,7 +84,11 @@ export default function ProfileTab({ onNotify }: ProfileTabProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const cleanedWa = sanitizeWhatsAppNumber(whatsappRaw);
+    const cleanedWa = formatWhatsappNumber(whatsappRaw);
+    if (!cleanedWa) {
+      onNotify('Nomor WhatsApp tidak valid. Masukkan angka nomor telepon yang benar.', 'error');
+      return;
+    }
     setIsSaving(true);
     try {
       await updateSalesProfile({
@@ -111,8 +115,8 @@ export default function ProfileTab({ onNotify }: ProfileTabProps) {
     }
   };
 
-  const waCleanPreview = sanitizeWhatsAppNumber(whatsappRaw);
-  const phoneDisplayPreview = formatPhoneDisplay(waCleanPreview);
+  const waCleanPreview = formatWhatsappNumber(whatsappRaw);
+  const phoneDisplayPreview = waCleanPreview ? formatPhoneDisplay(waCleanPreview) : '-';
   const initialsPreview = getInitials(salesName || salesProfile.salesName);
 
   return (
@@ -265,7 +269,9 @@ export default function ProfileTab({ onNotify }: ProfileTabProps) {
               />
             </div>
             <p className="text-[11px] text-emerald-600 font-medium mt-1">
-              Tautan aktif: wa.me/{waCleanPreview}
+              {waCleanPreview
+                ? `Tautan aktif: wa.me/${waCleanPreview} (otomatis diformat saat simpan)`
+                : 'Masukkan nomor WhatsApp valid (contoh: 0822-6447-0003)'}
             </p>
           </div>
 

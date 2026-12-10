@@ -12,8 +12,8 @@ import {
   SalesProfile,
   buildWhatsAppUrl,
   formatPhoneDisplay,
+  formatWhatsappNumber,
   resolveSpecProfile,
-  sanitizeWhatsAppNumber,
 } from '@/data/motorcycles';
 import { createClient } from '@/lib/supabase/client';
 import {
@@ -133,7 +133,8 @@ export function ShowroomProvider({ children, initialData }: ShowroomProviderProp
   }, [activeMotorcycles]);
 
   const salesInfo = useMemo<ComputedSalesInfo>(() => {
-    const whatsappClean = sanitizeWhatsAppNumber(salesProfile.whatsappRaw);
+    const whatsappClean =
+      formatWhatsappNumber(salesProfile.whatsappRaw) || DEFAULT_SALES_PROFILE.whatsappRaw;
     const phoneDisplay = formatPhoneDisplay(whatsappClean);
     const shortName = salesProfile.salesShortName.trim() || salesProfile.salesName.trim();
     return {
@@ -150,8 +151,8 @@ export function ShowroomProvider({ children, initialData }: ShowroomProviderProp
   }, [salesProfile, promo.title]);
 
   const buildSalesWhatsAppUrl = useCallback(
-    (message?: string) => buildWhatsAppUrl(message, salesProfile.whatsappRaw),
-    [salesProfile.whatsappRaw]
+    (message?: string) => buildWhatsAppUrl(message, salesInfo.whatsappClean),
+    [salesInfo.whatsappClean]
   );
 
   const triggerRevalidate = useCallback(async () => {
@@ -309,7 +310,8 @@ export function ShowroomProvider({ children, initialData }: ShowroomProviderProp
       const updatePayload = {
         sales_name: merged.salesName.trim(),
         sales_nickname: merged.salesShortName.trim(),
-        whatsapp_number: sanitizeWhatsAppNumber(merged.whatsappRaw),
+        whatsapp_number:
+          formatWhatsappNumber(merged.whatsappRaw) || DEFAULT_SALES_PROFILE.whatsappRaw,
         dealer_name: merged.dealerName.trim(),
         address: merged.address.trim(),
         open_hours: merged.operationalHours.trim(),

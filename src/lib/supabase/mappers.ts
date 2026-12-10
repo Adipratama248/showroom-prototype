@@ -11,6 +11,7 @@ import {
   resolveSpecProfile,
 } from '@/data/motorcycles';
 import { DbLead, DbMotor, DbPromo, DbSiteSettings } from './types';
+import { formatWhatsappNumber } from '@/lib/whatsapp';
 
 function slugifySeries(text: string): string {
   return text
@@ -101,7 +102,8 @@ export function mapDbSettingsToSalesProfile(row: DbSiteSettings | null): SalesPr
     dealerName: row.dealer_name?.trim() || DEFAULT_SALES_PROFILE.dealerName,
     salesName: row.sales_name?.trim() || DEFAULT_SALES_PROFILE.salesName,
     salesShortName: row.sales_nickname?.trim() || DEFAULT_SALES_PROFILE.salesShortName,
-    whatsappRaw: row.whatsapp_number?.trim() || DEFAULT_SALES_PROFILE.whatsappRaw,
+    whatsappRaw:
+      formatWhatsappNumber(row.whatsapp_number ?? '') || DEFAULT_SALES_PROFILE.whatsappRaw,
     address: row.address?.trim() || DEFAULT_SALES_PROFILE.address,
     operationalHours: row.open_hours?.trim() || DEFAULT_SALES_PROFILE.operationalHours,
     email: row.email?.trim() || DEFAULT_SALES_PROFILE.email,
