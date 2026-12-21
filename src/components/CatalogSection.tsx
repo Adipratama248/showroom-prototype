@@ -209,8 +209,8 @@ export default function CatalogSection({
                         <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 rounded-md bg-white/95 dark:bg-neutral-950/90 backdrop-blur-md text-slate-800 dark:text-neutral-200 border border-slate-200 dark:border-neutral-700 shadow-sm">
                           {variants.length} Varian
                         </span>
-                        <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-md bg-red-600 text-white shadow-md">
-                          Promo Akhir Tahun
+                        <span className="text-[10px] font-extrabold px-2.5 py-1 rounded-md bg-red-600 text-white shadow-md max-w-[175px] truncate">
+                          {promo.title}
                         </span>
                       </div>
                     </div>

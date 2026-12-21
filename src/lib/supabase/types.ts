@@ -31,11 +31,15 @@ export interface DbSiteSettings {
   sales_nickname: string;
   whatsapp_number: string;
   dealer_name: string;
-  address: string;
+  address: string | null;
   open_hours: string;
   email: string;
   avatar_url: string | null;
   brochure_url: string | null;
+  instagram_url?: string | null;
+  facebook_url?: string | null;
+  tiktok_url?: string | null;
+  youtube_url?: string | null;
   updated_at?: string;
 }
 

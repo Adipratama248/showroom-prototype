@@ -3,10 +3,18 @@
 import React from 'react';
 import { Star, Quote, CheckCircle, HeartHandshake } from 'lucide-react';
 import { TESTIMONIALS } from '@/data/promotions';
+import { SHOWROOM_INFO } from '@/data/motorcycles';
 import { useShowroom } from '@/context/ShowroomContext';
 
 export default function TestimonialsSection() {
   const { salesInfo } = useShowroom();
+  const formatComment = (comment: string) => {
+    const activeSales = salesInfo.salesShortName.trim() || SHOWROOM_INFO.salesShortName;
+    const activeDealer = salesInfo.dealerName.trim() || SHOWROOM_INFO.name;
+    return comment
+      .replaceAll(SHOWROOM_INFO.salesShortName, activeSales)
+      .replaceAll('Oca Motor Honda Blitar', activeDealer);
+  };
   return (
     <section className="py-14 sm:py-20 bg-slate-100 dark:bg-neutral-950 text-slate-900 dark:text-white relative overflow-hidden transition-colors">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -44,7 +52,7 @@ export default function TestimonialsSection() {
                 </div>
 
                 <p className="text-slate-600 dark:text-neutral-300 text-xs sm:text-sm leading-relaxed italic">
-                  &ldquo;{t.comment}&rdquo;
+                  &ldquo;{formatComment(t.comment)}&rdquo;
                 </p>
               </div>
 

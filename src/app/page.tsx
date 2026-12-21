@@ -10,6 +10,16 @@ async function DealerJsonLd() {
   const { salesProfile, promo } = await fetchPublicMetadata();
   const cleanPhone = formatWhatsappNumber(salesProfile.whatsappRaw);
   const telephone = cleanPhone ? `+${cleanPhone}` : undefined;
+  const trimmedAddress = salesProfile.address?.trim() ?? '';
+  const hasAddress = trimmedAddress !== '' && trimmedAddress !== '-';
+  const sameAs = [
+    salesProfile.instagramUrl,
+    salesProfile.facebookUrl,
+    salesProfile.tiktokUrl,
+    salesProfile.youtubeUrl,
+  ]
+    .map((url) => url?.trim())
+    .filter((url): url is string => Boolean(url && /^https?:\/\//i.test(url)));
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -20,9 +30,10 @@ async function DealerJsonLd() {
     image: `${SITE_URL}/opengraph-image`,
     ...(telephone ? { telephone } : {}),
     email: salesProfile.email,
+    ...(sameAs.length > 0 ? { sameAs } : {}),
     address: {
       '@type': 'PostalAddress',
-      streetAddress: salesProfile.address,
+      ...(hasAddress ? { streetAddress: trimmedAddress } : {}),
       addressLocality: 'Blitar',
       addressRegion: 'Jawa Timur',
       addressCountry: 'ID',

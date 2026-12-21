@@ -264,7 +264,7 @@ export default function MultiUserModal({ isOpen, onClose }: MultiUserModalProps)
 
         {/* Footer Modal */}
         <div className="p-4 bg-slate-100 dark:bg-neutral-950 border-t border-slate-200 dark:border-neutral-800 flex items-center justify-between text-xs text-slate-500 dark:text-neutral-400 flex-shrink-0">
-          <span>Showroom Bintang Motor Architecture Plan</span>
+          <span>{salesInfo.dealerName} Architecture Plan</span>
           <button
             type="button"
             onClick={onClose}

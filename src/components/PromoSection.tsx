@@ -115,7 +115,7 @@ export default function PromoSection() {
             <div className="space-y-3 max-w-xl">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-600/30 border border-red-500/50 text-red-300 text-xs font-bold">
                 <Flame className="w-4 h-4 text-amber-400 fill-amber-400" />
-                <span>PENAWARAN RESMI AKHIR TAHUN</span>
+                <span>PENAWARAN RESMI</span>
               </div>
               <h3 className="text-2xl sm:text-4xl font-black text-white leading-tight tracking-tight">
                 {promo.title}

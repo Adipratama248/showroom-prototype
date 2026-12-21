@@ -112,7 +112,7 @@ export const TESTIMONIALS: Testimonial[] = [
     name: 'Ibu Ratna Dewi',
     city: 'Sananwetan, Blitar',
     motorcycle: 'Honda Scoopy Prestige',
-    comment: `Beli Scoopy Prestige dibantu ${SALES} dari awal sampai selesai, angsurannya pas dengan kemampuan. Gak perlu repot ke dealer, semua proses lewat WhatsApp. Sukses terus Bintang Motor Blitar!`,
+    comment: `Beli Scoopy Prestige dibantu ${SALES} dari awal sampai selesai, angsurannya pas dengan kemampuan. Gak perlu repot ke dealer, semua proses lewat WhatsApp. Sukses terus Oca Motor Honda Blitar!`,
     rating: 5,
     date: '1 minggu yang lalu',
     image: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?auto=format&fit=crop&w=200&q=80'

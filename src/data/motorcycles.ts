@@ -373,9 +373,9 @@ export const LOWEST_PRICE_MOTOR: Motorcycle = MOTORCYCLES.reduce((lowest, m) =>
 const SALES_SHORT_NAME = 'Mbak Devi';
 
 export const SHOWROOM_INFO = {
-  name: 'Bintang Motor Raya Honda Blitar',
+  name: 'Oca Motor Honda Blitar',
   tagline: 'Dealer Resmi Sepeda Motor Honda Terlengkap & Terpercaya di Blitar Raya',
-  address: 'Jl. Merdeka No. 88, Kepanjenkidul, Kota Blitar, Jawa Timur 66117',
+  address: '',
   /** Dipakai di topbar, kontak, dan footer agar selalu konsisten. */
   operationalHours: 'Setiap Hari 08.00 - 17.00 WIB',
   salesName: 'Ajeng Devi Oktaviani',
@@ -404,6 +404,10 @@ export interface SalesProfile {
   email: string;
   avatarUrl: string;
   brochureUrl: string;
+  instagramUrl: string;
+  facebookUrl: string;
+  tiktokUrl: string;
+  youtubeUrl: string;
 }
 
 export interface PromoConfig {
@@ -439,6 +443,10 @@ export const DEFAULT_SALES_PROFILE: SalesProfile = {
   email: SHOWROOM_INFO.email,
   avatarUrl: '',
   brochureUrl: '',
+  instagramUrl: '',
+  facebookUrl: '',
+  tiktokUrl: '',
+  youtubeUrl: '',
 };
 
 /** Tiga poin keunggulan Promo Honda Akhir Tahun (dipakai di Hero & Promo). */

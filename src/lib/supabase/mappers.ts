@@ -104,11 +104,15 @@ export function mapDbSettingsToSalesProfile(row: DbSiteSettings | null): SalesPr
     salesShortName: row.sales_nickname?.trim() || DEFAULT_SALES_PROFILE.salesShortName,
     whatsappRaw:
       formatWhatsappNumber(row.whatsapp_number ?? '') || DEFAULT_SALES_PROFILE.whatsappRaw,
-    address: row.address?.trim() || DEFAULT_SALES_PROFILE.address,
+    address: row.address?.trim() ?? '',
     operationalHours: row.open_hours?.trim() || DEFAULT_SALES_PROFILE.operationalHours,
     email: row.email?.trim() || DEFAULT_SALES_PROFILE.email,
     avatarUrl: row.avatar_url?.trim() || '',
     brochureUrl: row.brochure_url?.trim() || '',
+    instagramUrl: row.instagram_url?.trim() || '',
+    facebookUrl: row.facebook_url?.trim() || '',
+    tiktokUrl: row.tiktok_url?.trim() || '',
+    youtubeUrl: row.youtube_url?.trim() || '',
   };
 }
 

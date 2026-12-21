@@ -319,6 +319,10 @@ export function ShowroomProvider({ children, initialData }: ShowroomProviderProp
         email: merged.email.trim(),
         avatar_url: merged.avatarUrl?.trim() || '',
         brochure_url: merged.brochureUrl?.trim() || '',
+        instagram_url: merged.instagramUrl?.trim() || null,
+        facebook_url: merged.facebookUrl?.trim() || null,
+        tiktok_url: merged.tiktokUrl?.trim() || null,
+        youtube_url: merged.youtubeUrl?.trim() || null,
       };
 
       const { data, error } = await supabase

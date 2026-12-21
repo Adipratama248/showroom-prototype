@@ -15,6 +15,8 @@ import {
   FileText,
   ExternalLink,
   Loader2,
+  Share2,
+  Globe,
 } from 'lucide-react';
 import { formatPhoneDisplay, formatWhatsappNumber } from '@/lib/whatsapp';
 import { getInitials, useShowroom } from '@/context/ShowroomContext';
@@ -43,6 +45,10 @@ export default function ProfileTab({ onNotify }: ProfileTabProps) {
   const [address, setAddress] = useState(salesProfile.address);
   const [avatarUrl, setAvatarUrl] = useState(salesProfile.avatarUrl);
   const [brochureUrl, setBrochureUrl] = useState(salesProfile.brochureUrl);
+  const [instagramUrl, setInstagramUrl] = useState(salesProfile.instagramUrl);
+  const [facebookUrl, setFacebookUrl] = useState(salesProfile.facebookUrl);
+  const [tiktokUrl, setTiktokUrl] = useState(salesProfile.tiktokUrl);
+  const [youtubeUrl, setYoutubeUrl] = useState(salesProfile.youtubeUrl);
 
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isUploadingBrochure, setIsUploadingBrochure] = useState(false);
@@ -122,9 +128,13 @@ export default function ProfileTab({ onNotify }: ProfileTabProps) {
         whatsappRaw: cleanedWa,
         email: email.trim() || salesProfile.email,
         operationalHours: operationalHours.trim() || salesProfile.operationalHours,
-        address: address.trim() || salesProfile.address,
+        address: address.trim(),
         avatarUrl,
         brochureUrl,
+        instagramUrl: instagramUrl.trim(),
+        facebookUrl: facebookUrl.trim(),
+        tiktokUrl: tiktokUrl.trim(),
+        youtubeUrl: youtubeUrl.trim(),
       });
       setWhatsappRaw(cleanedWa);
       onNotify('Profil sales & pengaturan dealer berhasil disimpan ke database!');
@@ -234,7 +244,7 @@ export default function ProfileTab({ onNotify }: ProfileTabProps) {
               required
               value={dealerName}
               onChange={(e) => setDealerName(e.target.value)}
-              placeholder="Contoh: Bintang Motor Honda Blitar"
+              placeholder="Contoh: Oca Motor Honda Blitar"
               className="w-full min-h-[44px] pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 focus:border-red-500 focus:bg-white text-sm font-semibold text-slate-900 outline-none"
             />
           </div>
@@ -342,19 +352,103 @@ export default function ProfileTab({ onNotify }: ProfileTabProps) {
         {/* Address */}
         <div>
           <label htmlFor="sales-address" className="block text-xs font-bold text-slate-700 mb-1.5">
-            Alamat Dealer
+            Alamat Dealer <span className="text-slate-400 font-normal">(Opsional)</span>
           </label>
           <div className="relative">
             <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none" />
             <textarea
               id="sales-address"
               rows={2}
-              required
               value={address}
               onChange={(e) => setAddress(e.target.value)}
-              placeholder="Alamat lengkap dealer..."
+              placeholder="Kosongkan jika alamat belum ingin ditampilkan di website..."
               className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-300 focus:border-red-500 focus:bg-white text-sm text-slate-900 outline-none"
             />
+          </div>
+        </div>
+
+        {/* Social Media Links */}
+        <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center flex-shrink-0">
+              <Share2 className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-xs font-black text-slate-900">Link Media Sosial Resmi (Opsional)</p>
+              <p className="text-[11px] text-slate-500">
+                Tombol media sosial di Footer hanya muncul untuk platform yang URL-nya diisi.
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="social-instagram" className="block text-xs font-bold text-slate-700 mb-1">
+                Instagram URL
+              </label>
+              <div className="relative">
+                <Globe className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="social-instagram"
+                  type="url"
+                  value={instagramUrl}
+                  onChange={(e) => setInstagramUrl(e.target.value)}
+                  placeholder="https://instagram.com/ocamotor.blitar"
+                  className="w-full min-h-[42px] pl-10 pr-3.5 py-2 rounded-xl bg-white border border-slate-300 focus:border-red-500 text-sm text-slate-900 outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="social-facebook" className="block text-xs font-bold text-slate-700 mb-1">
+                Facebook URL
+              </label>
+              <div className="relative">
+                <Globe className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="social-facebook"
+                  type="url"
+                  value={facebookUrl}
+                  onChange={(e) => setFacebookUrl(e.target.value)}
+                  placeholder="https://facebook.com/ocamotorblitar"
+                  className="w-full min-h-[42px] pl-10 pr-3.5 py-2 rounded-xl bg-white border border-slate-300 focus:border-red-500 text-sm text-slate-900 outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="social-tiktok" className="block text-xs font-bold text-slate-700 mb-1">
+                TikTok URL
+              </label>
+              <div className="relative">
+                <Globe className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="social-tiktok"
+                  type="url"
+                  value={tiktokUrl}
+                  onChange={(e) => setTiktokUrl(e.target.value)}
+                  placeholder="https://tiktok.com/@ocamotor.blitar"
+                  className="w-full min-h-[42px] pl-10 pr-3.5 py-2 rounded-xl bg-white border border-slate-300 focus:border-red-500 text-sm text-slate-900 outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="social-youtube" className="block text-xs font-bold text-slate-700 mb-1">
+                YouTube URL
+              </label>
+              <div className="relative">
+                <Globe className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="social-youtube"
+                  type="url"
+                  value={youtubeUrl}
+                  onChange={(e) => setYoutubeUrl(e.target.value)}
+                  placeholder="https://youtube.com/@ocamotorblitar"
+                  className="w-full min-h-[42px] pl-10 pr-3.5 py-2 rounded-xl bg-white border border-slate-300 focus:border-red-500 text-sm text-slate-900 outline-none"
+                />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -493,7 +587,23 @@ export default function ProfileTab({ onNotify }: ProfileTabProps) {
             </div>
             <div className="flex items-start gap-2.5">
               <MapPin className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
-              <span>{address || '-'}</span>
+              <span>{address.trim() && address.trim() !== '-' ? address.trim() : 'Disembunyikan (kosong)'}</span>
+            </div>
+            <div className="flex items-start gap-2.5 pt-1 border-t border-slate-100">
+              <Share2 className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
+              <span>
+                Media Sosial:{' '}
+                <strong className="text-slate-800">
+                  {[
+                    instagramUrl.trim() && 'Instagram',
+                    facebookUrl.trim() && 'Facebook',
+                    tiktokUrl.trim() && 'TikTok',
+                    youtubeUrl.trim() && 'YouTube',
+                  ]
+                    .filter(Boolean)
+                    .join(', ') || 'Belum diisi (disembunyikan)'}
+                </strong>
+              </span>
             </div>
             <div className="flex items-center gap-2.5 pt-1 border-t border-slate-100">
               <FileText className="w-4 h-4 text-amber-500 flex-shrink-0" />

@@ -12,11 +12,29 @@ import {
 } from 'lucide-react';
 import { useShowroom } from '@/context/ShowroomContext';
 
+function normalizeSocialUrl(raw?: string | null): string {
+  const trimmed = (raw ?? '').trim();
+  if (!trimmed || trimmed === '-') return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) return '';
+  return `https://${trimmed}`;
+}
+
 export default function Footer() {
   const { salesInfo } = useShowroom();
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const normalizedAddress = salesInfo.address?.trim() ?? '';
+  const hasAddress = normalizedAddress !== '' && normalizedAddress !== '-';
+
+  const socialLinks = [
+    { label: 'Instagram', url: normalizeSocialUrl(salesInfo.instagramUrl) },
+    { label: 'Facebook', url: normalizeSocialUrl(salesInfo.facebookUrl) },
+    { label: 'TikTok', url: normalizeSocialUrl(salesInfo.tiktokUrl) },
+    { label: 'YouTube', url: normalizeSocialUrl(salesInfo.youtubeUrl) },
+  ].filter((item) => Boolean(item.url));
 
   return (
     <footer className="bg-neutral-950 text-neutral-400 border-t border-neutral-800/80 pt-16 pb-12 relative overflow-hidden">
@@ -100,10 +118,12 @@ export default function Footer() {
               Kantor Pusat & Showroom
             </h4>
             <div className="space-y-2 text-xs text-neutral-400">
-              <p className="flex items-start gap-2.5">
-                <MapPin className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
-                <span>{salesInfo.address}</span>
-              </p>
+              {hasAddress && (
+                <p className="flex items-start gap-2.5">
+                  <MapPin className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
+                  <span>{normalizedAddress}</span>
+                </p>
+              )}
               <p className="flex items-center gap-2.5">
                 <Clock className="w-4 h-4 text-red-500 flex-shrink-0" />
                 <span>{salesInfo.operationalHours}</span>
@@ -126,45 +146,26 @@ export default function Footer() {
             </div>
 
             {/* Social Media Links */}
-            <div className="pt-2">
-              <span className="text-[11px] font-semibold text-neutral-400 block mb-2">
-                Media Sosial Resmi:
-              </span>
-              <div className="flex flex-wrap items-center gap-2">
-                <a
-                  href="https://instagram.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white text-xs border border-neutral-800 transition-colors"
-                >
-                  Instagram
-                </a>
-                <a
-                  href="https://facebook.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white text-xs border border-neutral-800 transition-colors"
-                >
-                  Facebook
-                </a>
-                <a
-                  href="https://tiktok.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white text-xs border border-neutral-800 transition-colors"
-                >
-                  TikTok
-                </a>
-                <a
-                  href="https://youtube.com"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white text-xs border border-neutral-800 transition-colors"
-                >
-                  YouTube
-                </a>
+            {socialLinks.length > 0 && (
+              <div className="pt-2">
+                <span className="text-[11px] font-semibold text-neutral-400 block mb-2">
+                  Media Sosial Resmi:
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {socialLinks.map((social) => (
+                    <a
+                      key={social.label}
+                      href={social.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-neutral-300 hover:text-white text-xs border border-neutral-800 transition-colors"
+                    >
+                      {social.label}
+                    </a>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
           </div>
 
@@ -172,9 +173,22 @@ export default function Footer() {
 
         {/* Bottom Bar: Copyright & Back to Top */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-neutral-500">
-          <p>
-            &copy; 2026 {salesInfo.dealerName}. Seluruh Hak Cipta Dilindungi Undang-Undang.
-          </p>
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-2 gap-y-1 text-center sm:text-left">
+            <p>
+              &copy; 2026 {salesInfo.dealerName}. Seluruh Hak Cipta Dilindungi Undang-Undang.
+            </p>
+            <span aria-hidden="true" className="text-neutral-600">
+              &bull;
+            </span>
+            <a
+              href="https://www.instagram.com/adprtm.ptr?bqrl=eXhrd2Fka2N0aGhp"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[11px] text-neutral-500/80 hover:text-neutral-300 transition-colors"
+            >
+              Created by Adi
+            </a>
+          </div>
 
           <button
             type="button"

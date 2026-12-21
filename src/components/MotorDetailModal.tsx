@@ -94,9 +94,9 @@ export default function MotorDetailModal({
               <span className="text-[10px] sm:text-xs font-bold uppercase px-2.5 py-0.5 rounded bg-red-600/20 text-red-400 border border-red-500/30">
                 {motor.category}
               </span>
-              {motor.badge && (
-                <span className="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                  {motor.badge}
+              {promo.title && (
+                <span className="text-[10px] sm:text-xs font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 max-w-[200px] truncate">
+                  {promo.title}
                 </span>
               )}
             </div>

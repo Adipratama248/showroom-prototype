@@ -24,7 +24,7 @@ interface AdminLoginProps {
 }
 
 export default function AdminLogin({
-  dealerName = 'Bintang Motor Honda Blitar',
+  dealerName = 'Oca Motor Honda Blitar',
   reason,
 }: AdminLoginProps) {
   const router = useRouter();

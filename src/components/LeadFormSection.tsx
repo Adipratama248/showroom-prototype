@@ -621,10 +621,12 @@ export default function LeadFormSection({
               </div>
 
               <div className="py-4 space-y-2.5 text-xs text-slate-600 dark:text-neutral-300">
-                <div className="flex items-start gap-3">
-                  <MapPin className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
-                  <span>{salesInfo.address}</span>
-                </div>
+                {salesInfo.address?.trim() && salesInfo.address.trim() !== '-' && (
+                  <div className="flex items-start gap-3">
+                    <MapPin className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
+                    <span>{salesInfo.address.trim()}</span>
+                  </div>
+                )}
                 <div className="flex items-center gap-3">
                   <Clock className="w-4 h-4 text-red-500 flex-shrink-0" />
                   <span>{salesInfo.operationalHours}</span>
