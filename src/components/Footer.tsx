@@ -64,7 +64,7 @@ export default function Footer() {
             </div>
 
             <p className="text-xs text-neutral-400 leading-relaxed max-w-sm">
-              Showroom penjualan resmi sepeda motor Honda melayani pembelian Cash dan Kredit untuk seluruh wilayah Kota Blitar, Kabupaten Blitar, Tulungagung, dan Kediri dengan jaminan unit asli dan pelayanan terpercaya.
+              Showroom penjualan resmi sepeda motor Honda melayani pembelian Cash dan Kredit untuk seluruh wilayah Kota Blitar & Kabupaten Blitar.
             </p>
 
             <div className="flex items-center gap-2 text-xs text-amber-400">
